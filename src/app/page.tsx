@@ -85,7 +85,7 @@ export default function Home() {
       transition={{ duration: 0.6, ease: EASE }}
     >
       {/* Whisper */}
-      <div className="max-w-2xl px-8 text-center">
+      <div className="max-w-2xl px-8 text-center" aria-live="polite">
         <AnimatePresence mode="wait">
           {loop.whisper && (
             <motion.p
