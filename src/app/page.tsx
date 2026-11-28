@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { Moon, Settings2, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 import SettingsDrawer from "@/components/SettingsDrawer";
@@ -78,6 +78,7 @@ export default function Home() {
         : { color: "#F59E0B", title: status.reason };
 
   return (
+    <MotionConfig reducedMotion="user">
     <motion.main
       className="relative flex h-screen w-screen items-center justify-center overflow-hidden"
       initial={false}
@@ -195,5 +196,6 @@ export default function Home() {
         ]}
       />
     </motion.main>
+    </MotionConfig>
   );
 }
