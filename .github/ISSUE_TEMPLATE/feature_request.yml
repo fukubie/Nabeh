@@ -1,0 +1,27 @@
+name: Feature idea
+description: Suggest a small improvement.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Nabeh stays minimal: a quiet screen that whispers. Ideas that keep it simple are the most likely to land. See [CONTRIBUTING.md](https://github.com/fukubie/Nabeh/blob/main/CONTRIBUTING.md#the-one-rule-keep-it-minimal).
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: Describe the situation in a real meeting where this would help.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Simplest solution you can think of
+    validations:
+      required: true
+  - type: checkboxes
+    id: minimal
+    attributes:
+      label: Keeps Nabeh minimal
+      options:
+        - label: This adds nothing to the main screen, or only text that fades away.

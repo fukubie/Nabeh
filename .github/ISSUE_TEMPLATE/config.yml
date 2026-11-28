@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/fukubie/Nabeh/security/advisories/new
+    about: Please report security problems privately, not as an issue.
+  - name: Contact the maintainer privately
+    url: https://forms.gle/io9biCMLbfhqaupk6
+    about: For Code of Conduct reports, accessibility barriers, or anything you'd rather not post publicly.
