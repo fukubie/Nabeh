@@ -25,7 +25,12 @@ You also need an AI model, either:
 - **Notes** save automatically to `notes/current-meeting.md`. Download them or start a new meeting from Settings.
 - **No meeting?** Turn on **Simulate transcript** in Settings to try it out.
 
-Tip: use speakers, not headphones, so it hears both sides of the call.
+## Using headphones
+
+In microphone mode, Nabeh only hears what your microphone hears. With headphones, that is usually just you, so it misses the other side of the call.
+
+- **Use speakers.** This is the simplest option: the microphone picks up both sides.
+- **Use Screenpipe as the audio source.** It also records your system audio, so Nabeh hears the other side too. Screenpipe even labels speakers as `[You]` and `[Other]`. See [Screenpipe](https://github.com/mediar-ai/screenpipe).
 
 # Screenshot
 <img width="1912" height="1082" alt="Screenshot 2026-11-26 145425" src="https://github.com/user-attachments/assets/3912bc6d-c681-4841-9fbf-e0a9a412626a" />
