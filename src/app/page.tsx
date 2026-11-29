@@ -49,7 +49,16 @@ export default function Home() {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
-  const ago = (t: number | null) => (t ? `${Math.max(0, Math.round((now - t) / 1000))}s ago` : "never");
+  const ago = (t: number | null) => {
+    if (t==null) return "never";
+
+    const secs = Math.max(0, Math.round((now - t) / 1000));
+    
+    if (secs >= 60) {
+      return `${Math.floor(secs / 60)}m ago`;
+    }
+    return `${secs}s ago`;
+  };
 
   // Quiet one-line hint shown only while the canvas has no whisper.
   const hint =
