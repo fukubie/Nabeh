@@ -17,6 +17,46 @@ You also need an AI model, either:
 - **Ollama** running on your computer (free, local), or
 - an **OpenAI**, **Anthropic** or **OpenRouter** API key.
 
+## Using a Phone or Tablet as a Second Screen
+
+You can open Nabeh on a phone or tablet connected to the same Wi-Fi network as your computer.
+
+1. Start Nabeh on your computer using:
+
+   ```bash
+   npm run dev -- --hostname 0.0.0.0
+   ```
+
+2. Find your computer's local IPv4 address.
+
+   On Windows, open PowerShell and run:
+
+   ```powershell
+   ipconfig
+   ```
+
+   Look for the **IPv4 Address** under your active Wi-Fi network.
+
+3. Connect your phone or tablet to the **same Wi-Fi network** as your computer.
+
+4. Open Chrome or Edge on your phone or tablet and visit:
+
+   ```text
+   http://<your-computer-ip>:3000
+   ```
+
+   Replace `<your-computer-ip>` with the IPv4 address from step 2. For example:
+
+   ```text
+   http://192.168.1.4:3000
+   ```
+
+5. Allow microphone access when prompted.
+
+Keep the Nabeh development server running on your computer while using it on your phone or tablet.
+
+**Note:** This is a local-network setup for testing. Your phone or tablet must be able to reach your computer over the same network. Microphone mode uses the browser's speech recognition and does not separate speakers. With speakers, the microphone may pick up both sides of the conversation; with headphones, it will usually hear only you.
+
 ## Use
 
 - **Settings:** the gear icon (top-right) or **Ctrl/⌘ + .**. Pick your model, paste a key, and add notes you don't want to forget before the meeting.
