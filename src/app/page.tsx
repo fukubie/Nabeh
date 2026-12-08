@@ -7,31 +7,32 @@ import SettingsDrawer from "@/components/SettingsDrawer";
 import { useWhisperLoop } from "@/hooks/useWhisperLoop";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
-const THEMES = {
-  light: { bg: "#FFFFFF", fg: "#18181B" },
-  dark: { bg: "#09090B", fg: "#FAFAFA" },
-};
 
 export default function Home() {
   const loop = useWhisperLoop();
   const [dark, setDark] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const gearRef = useRef<HTMLButtonElement>(null);
-  const theme = dark ? THEMES.dark : THEMES.light;
 
+  // The head script sets data-theme before first paint; read that value back
+  // instead of defaulting to false and repainting white.
   useEffect(() => {
-    try {
-      setDark(localStorage.getItem("nabeh.theme") === "dark");
-    } catch {}
+    setDark(document.documentElement.dataset.theme === "dark");
   }, []);
 
+  // Persist only on a real user change. Skipping the first run keeps mount from
+  // writing "light" over the saved theme.
+  const firstRun = useRef(true);
   useEffect(() => {
+    if (firstRun.current) {
+      firstRun.current = false;
+      return;
+    }
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
     try {
       localStorage.setItem("nabeh.theme", dark ? "dark" : "light");
     } catch {}
-    document.body.style.transition = "background-color 0.6s cubic-bezier(0.22,1,0.36,1)";
-    document.body.style.backgroundColor = theme.bg;
-  }, [dark, theme.bg]);
+  }, [dark]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -89,12 +90,7 @@ export default function Home() {
 
   return (
     <MotionConfig reducedMotion="user">
-    <motion.main
-      className="relative flex h-screen w-screen items-center justify-center overflow-hidden"
-      initial={false}
-      animate={{ backgroundColor: theme.bg, color: theme.fg }}
-      transition={{ duration: 0.6, ease: EASE }}
-    >
+    <main className="app-main relative flex h-screen w-screen items-center justify-center overflow-hidden">
       {/* Whisper */}
       <div className="max-w-2xl px-8 text-center" aria-live="polite">
         <AnimatePresence mode="wait">
@@ -169,7 +165,7 @@ export default function Home() {
           layoutId="theme-knob"
           transition={{ type: "spring", stiffness: 380, damping: 30 }}
           className="flex h-5 w-5 items-center justify-center rounded-full"
-          style={{ backgroundColor: theme.fg, color: theme.bg }}
+          style={{ backgroundColor: "var(--fg)", color: "var(--bg)" }}
         >
           {dark ? <Moon size={11} /> : <Sun size={11} />}
         </motion.span>
@@ -207,7 +203,7 @@ export default function Home() {
           `${activity.notesCount} notes · saved to notes/current-meeting.md ${ago(activity.savedAt)}`,
         ]}
       />
-    </motion.main>
+    </main>
     </MotionConfig>
   );
 }

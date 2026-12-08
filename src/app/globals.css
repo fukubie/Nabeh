@@ -1,10 +1,29 @@
 @import "tailwindcss";
 
+:root {
+  --bg: #ffffff;
+  --fg: #18181b;
+}
+
+html[data-theme="dark"] {
+  --bg: #09090b;
+  --fg: #fafafa;
+}
+
 html, body { height: 100%; }
 body {
   margin: 0;
-  background: #ffffff;
-  color: #18181b;
+  background: var(--bg);
+  color: var(--fg);
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 0.6s cubic-bezier(0.22, 1, 0.36, 1), color 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* The full-screen shell takes its colours from the same variables, so the first
+   server-rendered paint is already the saved theme instead of an inline white. */
+.app-main {
+  background: var(--bg);
+  color: var(--fg);
+  transition: background-color 0.6s cubic-bezier(0.22, 1, 0.36, 1), color 0.6s cubic-bezier(0.22, 1, 0.36, 1);
 }
