@@ -147,6 +147,11 @@ function parseResult(raw: string): WhisperResult {
 }
 
 export async function POST(req: Request) {
+  const origin = req.headers.get("origin");
+  if (origin && new URL(origin).host !== req.headers.get("host")) {
+    return Response.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   try {
     const body = await req.json();
 
