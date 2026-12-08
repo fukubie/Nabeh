@@ -65,9 +65,9 @@ export default function Home() {
     status.kind === "paused"
       ? "Paused — click the dot to resume."
       : status.kind === "error"
-        ? status.reason.includes("Screenpipe")
+        ? status.reason.startsWith("Screenpipe")
           ? "Screenpipe isn't running. Switch Audio source to Microphone in settings."
-          : /microphone|browser/i.test(status.reason)
+          : /microphone|browser|speech/i.test(status.reason)
             ? status.reason
             : `Couldn't reach the model: ${status.reason}`
         : activity.thinking

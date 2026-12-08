@@ -49,8 +49,10 @@ export class MicListener {
       } else if (e.error === "language-not-supported") {
         this.error = `Speech language '${language}' isn't supported. Check the code in Settings.`;
         this.running = false;
+      } else if (e.error === "network") {
+        this.error = "Speech recognition needs an internet connection in Chrome. Check your connection, or use Screenpipe.";
       }
-      // "no-speech", "aborted", "network": harmless, onend will restart
+      // "no-speech", "aborted": harmless, onend will restart
     };
     rec.onstart = () => {
       this.error = null;
