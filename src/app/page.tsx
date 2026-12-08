@@ -69,9 +69,11 @@ export default function Home() {
       : status.kind === "error"
         ? status.reason.includes("not reachable")
           ? "Screenpipe isn't running. Switch Audio source to Microphone in settings."
-          : /screenpipe|microphone|browser|speech/i.test(status.reason)
+          : /no ai model found/i.test(status.reason)
             ? status.reason
-            : `Couldn't reach the model: ${status.reason}`
+            : /screenpipe|microphone|browser|speech/i.test(status.reason)
+              ? status.reason
+              : `Couldn't reach the model: ${status.reason}`
         : activity.thinking
           ? "Thinking…"
           : activity.heard === 0
@@ -115,7 +117,18 @@ export default function Home() {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.8, ease: EASE }}
             >
-              {hint}
+              {status.kind === "error" ? (
+                <button
+                  type="button"
+                  onClick={() => setDrawer(true)}
+                  title="Open Settings (Ctrl/⌘ + .)"
+                  className="cursor-pointer text-center transition-opacity hover:opacity-70"
+                >
+                  {hint}
+                </button>
+              ) : (
+                hint
+              )}
             </motion.p>
           )}
         </AnimatePresence>
