@@ -186,7 +186,7 @@ export function useWhisperLoop() {
         lines = await poller.current.poll(s.device || undefined);
       } catch {
         const healthy = await checkHealth();
-        throw new Error(healthy ? "Screenpipe search failed" : "Screenpipe not reachable at localhost:3030");
+        throw new Error(healthy ? "Screenpipe search failed" : "Screenpipe not reachable at 127.0.0.1:3030");
       }
     }
     buffer.current = [...buffer.current, ...lines].slice(-WINDOW_LINES);

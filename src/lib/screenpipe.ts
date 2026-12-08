@@ -1,6 +1,6 @@
-/** Minimal Screenpipe (http://localhost:3030) client: audio transcript polling, speaker tagging, device listing. */
+/** Minimal Screenpipe (http://127.0.0.1:3030) client: audio transcript polling, speaker tagging, device listing. */
 
-export const SCREENPIPE_URL = "http://localhost:3030";
+export const SCREENPIPE_URL = "http://127.0.0.1:3030";
 
 export type Speaker = "You" | "Other" | null;
 
