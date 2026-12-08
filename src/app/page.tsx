@@ -2,7 +2,7 @@
 
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { Moon, Settings2, Sun } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import SettingsDrawer from "@/components/SettingsDrawer";
 import { useWhisperLoop } from "@/hooks/useWhisperLoop";
 
@@ -16,6 +16,7 @@ export default function Home() {
   const loop = useWhisperLoop();
   const [dark, setDark] = useState(false);
   const [drawer, setDrawer] = useState(false);
+  const gearRef = useRef<HTMLButtonElement>(null);
   const theme = dark ? THEMES.dark : THEMES.light;
 
   useEffect(() => {
@@ -176,6 +177,7 @@ export default function Home() {
 
       {/* Settings trigger */}
       <button
+        ref={gearRef}
         onClick={() => setDrawer(true)}
         aria-label="Settings (Ctrl/⌘ + .)"
         title="Settings (Ctrl/⌘ + .)"
@@ -187,6 +189,7 @@ export default function Home() {
       <SettingsDrawer
         open={drawer}
         onClose={() => setDrawer(false)}
+        returnFocusRef={gearRef}
         dark={dark}
         settings={loop.settings}
         setSettings={loop.setSettings}

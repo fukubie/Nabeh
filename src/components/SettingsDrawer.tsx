@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import { Copy, Download, RotateCcw, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { listAudioDevices } from "@/lib/screenpipe";
 import type { Provider, Settings, Source } from "@/hooks/useWhisperLoop";
 
@@ -16,6 +16,7 @@ const PROVIDERS: { id: Provider; label: string }[] = [
 interface Props {
   open: boolean;
   onClose: () => void;
+  returnFocusRef: RefObject<HTMLButtonElement | null>;
   dark: boolean;
   settings: Settings;
   setSettings: (fn: (s: Settings) => Settings) => void;
@@ -33,6 +34,14 @@ export default function SettingsDrawer(p: Props) {
   const [devices, setDevices] = useState<string[]>([]);
   const [copied, setCopied] = useState<"idle" | "ok" | "failed">("idle");
   const [languageDraft, setLanguageDraft] = useState(p.settings.lang);
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!p.open) return;
+    closeRef.current?.focus();
+    const returnTo = p.returnFocusRef;
+    return () => returnTo.current?.focus();
+  }, [p.open, p.returnFocusRef]);
 
   useEffect(() => {
     if (p.open && p.settings.source === "screenpipe") listAudioDevices().then(setDevices);
@@ -70,6 +79,9 @@ export default function SettingsDrawer(p: Props) {
             onClick={p.onClose}
           />
           <motion.aside
+            role="dialog"
+            aria-modal="true"
+            aria-label="Settings"
             className={`fixed right-0 top-0 z-50 flex h-full w-full max-w-md flex-col gap-8 overflow-y-auto border-l p-6 shadow-2xl ${panel}`}
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
@@ -78,7 +90,7 @@ export default function SettingsDrawer(p: Props) {
           >
             <div className="flex items-center justify-between">
               <span className="text-sm opacity-60">Ctrl/⌘ + . to close</span>
-              <button onClick={p.onClose} aria-label="Close" className="opacity-50 hover:opacity-100">
+              <button ref={closeRef} onClick={p.onClose} aria-label="Close" className="opacity-50 hover:opacity-100">
                 <X size={18} />
               </button>
             </div>
