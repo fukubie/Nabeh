@@ -1,6 +1,8 @@
 import { promises as fs } from "fs";
 import path from "path";
 
+import { parseResult } from "@/lib/parse";
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -15,11 +17,6 @@ interface WhisperRequest {
   context: string;
   summary: string;
   recentWhispers: string[];
-}
-
-interface WhisperResult {
-  whisper: string;
-  notes_update: { new_points: string[]; decisions: string[]; action_items: string[] };
 }
 
 const NOTES_PATH = path.join(process.cwd(), "notes", "current-meeting.md");
@@ -126,33 +123,6 @@ async function callLLM(b: WhisperRequest): Promise<string> {
   if (!res.ok) throw new Error(`${isOR ? "OpenRouter" : "OpenAI"} ${res.status}: ${(await res.text()).slice(0, 200)}`);
   const data = await res.json();
   return data.choices?.[0]?.message?.content ?? "";
-}
-
-const strArr = (v: unknown): string[] =>
-  Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.trim() !== "").map((x) => x.trim()) : [];
-
-/** Defensive parse: strips <think> blocks and ``` fences, then grabs the outermost {...}. */
-function parseResult(raw: string): WhisperResult {
-  let text = raw.replace(/<(think|thinking)>[\s\S]*?<\/\1>/gi, "").trim();
-  text = text.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "").trim();
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-  let obj: Record<string, unknown> = {};
-  if (start !== -1 && end > start) {
-    try {
-      obj = JSON.parse(text.slice(start, end + 1));
-    } catch {
-      /* fall through to empty */
-    }
-  }
-  const nu = (obj.notes_update ?? {}) as Record<string, unknown>;
-  let whisper = typeof obj.whisper === "string" ? obj.whisper.trim() : "";
-  const words = whisper.split(/\s+/);
-  if (words.length > 30) whisper = words.slice(0, 25).join(" ") + "…";
-  return {
-    whisper,
-    notes_update: { new_points: strArr(nu.new_points), decisions: strArr(nu.decisions), action_items: strArr(nu.action_items) },
-  };
 }
 
 export async function POST(req: Request) {
