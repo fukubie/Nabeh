@@ -20,7 +20,7 @@ describe("parseResult", () => {
     expect(out).toEqual({ whisper: "Say hello", notes_update: empty });
   });
 
-  it("ignores a  thinking block before the JSON", () => {
+  it("ignores a <think> block before the JSON", () => {
     const out = parseResult(
       '<think>The model first wrote {"not":"this one"} in the block, then the answer.</think>{"whisper":"Ask about the deadline"}',
     );

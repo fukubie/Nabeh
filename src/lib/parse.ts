@@ -6,7 +6,7 @@ export interface WhisperResult {
 export const strArr = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.trim() !== "").map((x) => x.trim()) : [];
 
-/** Defensive parse: strips  thinking blocks and ``` fences, then grabs the outermost {...}. */
+/** Defensive parse: strips <think> blocks and ``` fences, then grabs the outermost {...}. */
 export function parseResult(raw: string): WhisperResult {
   let text = raw.replace(/<(think|thinking)>[\s\S]*?<\/\1>/gi, "").trim();
   text = text.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "").trim();
