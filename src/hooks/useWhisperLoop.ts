@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MicListener } from "@/lib/mic";
+import { MicListener, TAB_UNSUPPORTED } from "@/lib/mic";
 import { checkHealth, formatLines, SCREENPIPE_TOKEN_ERROR, ScreenpipePoller, SIMULATED_DIALOGUE, type TranscriptLine } from "@/lib/screenpipe";
 
 export type Provider = "ollama" | "openai" | "anthropic" | "openrouter";
@@ -139,6 +139,7 @@ export function useWhisperLoop() {
   const [error, setError] = useState<string | null>(null);
   const [whisper, setWhisper] = useState<Whisper | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  const [sharing, setSharing] = useState(false); // a meeting tab is shared; only its listener runs
   const [activity, setActivity] = useState<Omit<Activity, "notesCount">>({ lastCheck: null, heard: 0, thinking: false, savedAt: null });
   const markSaved = useCallback(() => setActivity((a) => ({ ...a, savedAt: Date.now() })), []);
 
@@ -152,6 +153,7 @@ export function useWhisperLoop() {
   const epoch = useRef(0); // bumps on New Meeting so in-flight results from the old meeting are dropped
   const poller = useRef<ScreenpipePoller | null>(null);
   const mic = useRef<MicListener | null>(null);
+  const tab = useRef<MicListener | null>(null);
   const simIndex = useRef(0);
   const fadeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -179,9 +181,11 @@ export function useWhisperLoop() {
         lines.push({ key: `sim-${simIndex.current}`, timestamp: new Date().toISOString(), text, device: "simulated", speaker });
       }
     } else if (s.source === "mic") {
-      if (!mic.current) throw new Error("Microphone not started");
-      if (mic.current.error) throw new Error(mic.current.error);
-      lines = mic.current.drain();
+      const listeners = [mic.current, tab.current].filter((l) => l !== null);
+      if (!listeners.length) throw new Error("Microphone not started");
+      const failed = listeners.find((l) => l.error);
+      if (failed?.error) throw new Error(failed.error);
+      lines = listeners.flatMap((l) => l.drain());
     } else {
       poller.current ??= new ScreenpipePoller();
       try {
@@ -262,17 +266,51 @@ export function useWhisperLoop() {
     }
   }, [ingest, markSaved]);
 
+  const stopTab = useCallback(() => {
+    tab.current?.stop();
+    tab.current = null;
+    setSharing(false);
+  }, []);
+
+  /** Listen to a shared meeting tab's audio (the other side). Stopping the share in the browser ends it. */
+  const shareTab = useCallback(async () => {
+    if (!navigator.mediaDevices?.getDisplayMedia) return setError(TAB_UNSUPPORTED);
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+    } catch {
+      return; // picker cancelled
+    }
+    stream.getVideoTracks().forEach((t) => t.stop());
+    const audio = stream.getAudioTracks()[0];
+    if (!audio) return setError('No tab audio — share again and tick "Share tab audio" in the browser dialog.');
+    stopTab();
+    const t = new MicListener(settingsRef.current.lang, audio);
+    t.start();
+    if (t.error) {
+      t.stop();
+      return setError(t.error);
+    }
+    audio.addEventListener("ended", () => tab.current === t && stopTab());
+    tab.current = t;
+    setSharing(true);
+  }, [stopTab]);
+
+  useEffect(() => stopTab, [stopTab]);
+
   // Reset ingestion only when the source changes.
   useEffect(() => {
+    stopTab();
     poller.current = !settings.simulate && settings.source === "screenpipe" ? new ScreenpipePoller() : null;
     buffer.current = [];
     pending.current = 0;
     fresh.current = 0;
-  }, [settings.simulate, settings.source]);
+  }, [settings.simulate, settings.source, stopTab]);
 
-  // Browser mic runs only while live (stops when paused, simulated, or on Screenpipe).
+  // Browser mic runs only while live (stops when paused, simulated, on Screenpipe, or while a tab is shared:
+  // two recognitions at once is unconfirmed in Chrome, so the tab listener runs alone).
   useEffect(() => {
-    if (!hydrated || paused || settings.simulate || settings.source !== "mic") return;
+    if (!hydrated || paused || sharing || settings.simulate || settings.source !== "mic") return;
     const m = new MicListener(settings.lang);
     mic.current = m;
     m.start();
@@ -280,7 +318,7 @@ export function useWhisperLoop() {
       m.stop();
       if (mic.current === m) mic.current = null;
     };
-  }, [hydrated, paused, settings.lang, settings.simulate, settings.source]);
+  }, [hydrated, paused, sharing, settings.lang, settings.simulate, settings.source]);
 
   // Interval loop; changing the interval keeps the poller cursor and buffer intact.
   useEffect(() => {
@@ -341,5 +379,7 @@ export function useWhisperLoop() {
     markdown,
     downloadMarkdown,
     newMeeting,
+    sharing,
+    shareTab,
   };
 }

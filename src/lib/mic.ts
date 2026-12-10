@@ -2,11 +2,14 @@
  * Built-in audio source: the browser's own speech recognition (Chrome / Edge), no install needed.
  * It hears whatever the microphone hears, so with speakers on it picks up both sides of the call;
  * with headphones it only hears you. Lines are untagged because a single mic stream is mixed.
+ * Given a shared tab's audio track instead, it hears only that tab (the other side), tagged [Other].
  */
 import type { TranscriptLine } from "./screenpipe";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Recognition = any;
+
+export const TAB_UNSUPPORTED = "This browser can't listen to a tab yet — use speakers instead.";
 
 export function micSupported(): boolean {
   return typeof window !== "undefined" && !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
@@ -19,12 +22,15 @@ export class MicListener {
   private n = 0;
   error: string | null = null;
 
-  constructor(private lang = "") {}
+  constructor(
+    private lang = "",
+    private track?: MediaStreamTrack,
+  ) {}
 
   start() {
     if (this.running) return;
     if (!micSupported()) {
-      this.error = "This browser can't transcribe speech — open the app in Chrome or Edge.";
+      this.error = this.track ? TAB_UNSUPPORTED : "This browser can't transcribe speech — open the app in Chrome or Edge.";
       return;
     }
     const Ctor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -37,7 +43,12 @@ export class MicListener {
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const r = e.results[i];
         const text = r.isFinal ? String(r[0]?.transcript ?? "").trim() : "";
-        if (text) this.queue.push({ key: `mic-${++this.n}`, timestamp: new Date().toISOString(), text, device: "microphone", speaker: null });
+        if (text) {
+          const line = this.track
+            ? { key: `tab-${++this.n}`, device: "tab", speaker: "Other" as const }
+            : { key: `mic-${++this.n}`, device: "microphone", speaker: null };
+          this.queue.push({ ...line, timestamp: new Date().toISOString(), text });
+        }
       }
     };
     rec.onerror = (e: any) => {
@@ -62,14 +73,20 @@ export class MicListener {
     };
     this.rec = rec;
     this.running = true;
-    this.safeStart();
+    if (!this.safeStart() && this.track) {
+      this.error = TAB_UNSUPPORTED;
+      this.stop();
+    }
   }
 
-  private safeStart() {
+  /** start(track) is newer than TypeScript's DOM types (rec is untyped); browsers without it throw. */
+  private safeStart(): boolean {
     try {
-      this.rec?.start();
+      if (this.track) this.rec?.start(this.track);
+      else this.rec?.start();
+      return true;
     } catch {
-      /* already started */
+      return false; // already started, or start(track) unsupported
     }
   }
 
@@ -81,6 +98,7 @@ export class MicListener {
       /* ignore */
     }
     this.rec = null;
+    this.track?.stop();
   }
 
   drain(): TranscriptLine[] {

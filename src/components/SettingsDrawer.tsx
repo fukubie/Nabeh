@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Copy, Download, RotateCcw, X } from "lucide-react";
+import { Copy, Download, MonitorUp, RotateCcw, X } from "lucide-react";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { listAudioDevices } from "@/lib/screenpipe";
 import type { Provider, Settings, Source } from "@/hooks/useWhisperLoop";
@@ -25,6 +25,8 @@ interface Props {
   markdown: string;
   onDownload: () => void;
   onNewMeeting: () => void;
+  sharing: boolean;
+  onShareTab: () => void;
   statusLine: string;
   statusError: boolean;
   activityLines: string[];
@@ -229,6 +231,12 @@ export default function SettingsDrawer(p: Props) {
                     />
                     <span className="mt-1 block text-xs opacity-50">
                       Leave blank to use your browser language. Use speakers instead of headphones so it can hear the other side of the call too.
+                    </span>
+                    <button className={`${btn} mt-3 ${p.sharing ? "border-emerald-500 text-emerald-500" : ""}`} onClick={p.onShareTab}>
+                      <MonitorUp size={13} /> {p.sharing ? "Listening to shared tab" : "Share meeting tab"}
+                    </button>
+                    <span className="mt-1 block text-xs opacity-50">
+                      With headphones, share the meeting tab and tick &quot;Share tab audio&quot; to hear the other side.
                     </span>
                   </>
                 )}
