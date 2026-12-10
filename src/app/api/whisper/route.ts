@@ -76,21 +76,30 @@ async function callLLM(b: WhisperRequest): Promise<string> {
 
   if (b.provider === "ollama") {
     const base = (b.ollamaUrl || process.env.OLLAMA_URL || "http://localhost:11434").replace(/\/$/, "");
-    const res = await fetch(`${base}/api/chat`, {
-      method: "POST",
-      signal,
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        model: b.model,
-        stream: false,
-        format: "json",
-        options: { temperature: 0.7 },
-        messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: user },
-        ],
-      }),
-    });
+    let res: Response;
+    try {
+      res = await fetch(`${base}/api/chat`, {
+        method: "POST",
+        signal,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          model: b.model,
+          stream: false,
+          format: "json",
+          options: { temperature: 0.7 },
+          messages: [
+            { role: "system", content: SYSTEM_PROMPT },
+            { role: "user", content: user },
+          ],
+        }),
+      });
+    } catch (err) {
+      // fetch throws when nothing answers on the port, and its own message
+      // ("fetch failed") tells a fresh install nothing. Our 120s timeout means it
+      // connected but the reply was too slow, so that one keeps its own error.
+      if (err instanceof Error && err.name === "TimeoutError") throw err;
+      throw new Error("No AI model found. Start Ollama, or add an API key in Settings.");
+    }
     if (!res.ok) throw new Error(`Ollama ${res.status}: ${(await res.text()).slice(0, 200)}`);
     const data = await res.json();
     return data.message?.content ?? "";
