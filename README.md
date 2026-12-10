@@ -32,6 +32,15 @@ In microphone mode, Nabeh only hears what your microphone hears. With headphones
 - **Use speakers.** This is the simplest option: the microphone picks up both sides.
 - **Use Screenpipe as the audio source.** It also records your system audio, so Nabeh hears the other side too. Screenpipe even labels speakers as `[You]` and `[Other]`. See [Screenpipe](https://github.com/mediar-ai/screenpipe).
 
+## Using a phone or tablet
+
+1. Connect your phone or tablet to the same Wi-Fi as your computer.
+2. Find your computer's IP address: `ipconfig` (Windows), `ipconfig getifaddr en0` (macOS) or `hostname -I` (Linux).
+3. Run `npm run dev -- -H <your-ip> --experimental-https`. The microphone needs HTTPS, so the first run installs a local certificate on your computer and may ask for permission.
+4. On the phone, open `https://<your-ip>:3000` in Chrome, accept the certificate warning, and allow the microphone.
+
+Use the real IP address, not `0.0.0.0`, or the page loads but doesn't respond. Settings are saved per browser, so choose your model and add your key on the phone too.
+
 ## Troubleshooting
 
 - **Amber dot / microphone blocked:** Click the lock icon in the browser address bar, allow microphone access, and reload the page.
