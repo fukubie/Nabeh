@@ -69,11 +69,9 @@ export default function Home() {
       : status.kind === "error"
         ? status.reason.includes("not reachable")
           ? "Screenpipe isn't running. Switch Audio source to Microphone in settings."
-          : /no ai model found/i.test(status.reason)
+          : /no ai model found|screenpipe|microphone|browser|speech/i.test(status.reason)
             ? status.reason
-            : /screenpipe|microphone|browser|speech/i.test(status.reason)
-              ? status.reason
-              : `Couldn't reach the model: ${status.reason}`
+            : `Couldn't reach the model: ${status.reason}`
         : activity.thinking
           ? "Thinking…"
           : activity.heard === 0
@@ -122,7 +120,7 @@ export default function Home() {
                   type="button"
                   onClick={() => setDrawer(true)}
                   title="Open Settings (Ctrl/⌘ + .)"
-                  className="cursor-pointer text-center transition-opacity hover:opacity-70"
+                  className="cursor-pointer text-center hover:underline"
                 >
                   {hint}
                 </button>

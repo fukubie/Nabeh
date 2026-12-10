@@ -95,9 +95,9 @@ async function callLLM(b: WhisperRequest): Promise<string> {
       });
     } catch (err) {
       // fetch throws when nothing answers on the port, and its own message
-      // ("fetch failed") tells a fresh install nothing. A timeout means the
-      // model did answer, so that one keeps its own error.
-      if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")) throw err;
+      // ("fetch failed") tells a fresh install nothing. Our 120s timeout means it
+      // connected but the reply was too slow, so that one keeps its own error.
+      if (err instanceof Error && err.name === "TimeoutError") throw err;
       throw new Error("No AI model found. Start Ollama, or add an API key in Settings.");
     }
     if (!res.ok) throw new Error(`Ollama ${res.status}: ${(await res.text()).slice(0, 200)}`);
