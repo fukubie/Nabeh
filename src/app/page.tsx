@@ -2,7 +2,7 @@
 
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { Moon, Settings2, Sun } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type DragEvent, useEffect, useRef, useState } from "react";
 import SettingsDrawer from "@/components/SettingsDrawer";
 import { useWhisperLoop } from "@/hooks/useWhisperLoop";
 
@@ -62,9 +62,25 @@ export default function Home() {
     return `${secs}s ago`;
   };
 
+  // Drop a .md/.txt agenda anywhere to fill the pre-meeting context.
+  const [dropped, setDropped] = useState<string | null>(null);
+  useEffect(() => {
+    if (!dropped) return;
+    const id = setTimeout(() => setDropped(null), 4000);
+    return () => clearTimeout(id);
+  }, [dropped]);
+  const onDrop = async (e: DragEvent) => {
+    e.preventDefault();
+    const file = e.dataTransfer.files[0];
+    if (!file || !(file.type.startsWith("text/") || /\.(md|txt)$/i.test(file.name))) return;
+    loop.setContext(await file.text());
+    setDropped(file.name);
+  };
+
   // Quiet one-line hint shown only while the canvas has no whisper.
-  const hint =
-    status.kind === "paused"
+  const hint = dropped
+    ? `Got it, I've read ${dropped}.`
+    : status.kind === "paused"
       ? "Paused — click the dot to resume."
       : status.kind === "error"
         ? status.reason.includes("not reachable")
@@ -90,7 +106,11 @@ export default function Home() {
 
   return (
     <MotionConfig reducedMotion="user">
-    <main className="app-main relative flex h-screen w-screen items-center justify-center overflow-hidden">
+    <main
+      className="app-main relative flex h-screen w-screen items-center justify-center overflow-hidden"
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={onDrop}
+    >
       {/* Whisper */}
       <div className="max-w-2xl px-8 text-center" aria-live="polite">
         <AnimatePresence mode="wait">
