@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { SCREENPIPE_TOKEN_ERROR, ScreenpipePoller } from "./screenpipe";
+import { ScreenpipePoller } from "./screenpipe";
 
 const respond = (status: number) => vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify({ data: [] }), { status }));
 
@@ -18,11 +18,11 @@ describe("ScreenpipePoller token", () => {
     const fetch = respond(200);
     vi.stubGlobal("fetch", fetch);
     await new ScreenpipePoller().poll();
-    expect(fetch.mock.calls[0][1]).toMatchObject({ headers: undefined });
+    expect(fetch.mock.calls[0][1]?.headers).toBeUndefined();
   });
 
   it.each([401, 403])("explains a %i as a missing token", async (status) => {
     vi.stubGlobal("fetch", respond(status));
-    await expect(new ScreenpipePoller().poll()).rejects.toThrow(SCREENPIPE_TOKEN_ERROR);
+    await expect(new ScreenpipePoller().poll()).rejects.toThrow("Screenpipe needs its API token — paste it in Settings.");
   });
 });
