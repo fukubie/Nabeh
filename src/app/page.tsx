@@ -20,19 +20,16 @@ export default function Home() {
     setDark(document.documentElement.dataset.theme === "dark");
   }, []);
 
-  // Persist only on a real user change. Skipping the first run keeps mount from
-  // writing "light" over the saved theme.
-  const firstRun = useRef(true);
-  useEffect(() => {
-    if (firstRun.current) {
-      firstRun.current = false;
-      return;
-    }
-    document.documentElement.dataset.theme = dark ? "dark" : "light";
+  // Persist only on a real toggle, so a theme taken from the system is not saved
+  // and the user's own choice wins from then on.
+  const toggleTheme = () => {
+    const next = !dark;
+    setDark(next);
+    document.documentElement.dataset.theme = next ? "dark" : "light";
     try {
-      localStorage.setItem("nabeh.theme", dark ? "dark" : "light");
+      localStorage.setItem("nabeh.theme", next ? "dark" : "light");
     } catch {}
-  }, [dark]);
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -185,7 +182,7 @@ export default function Home() {
 
       {/* Theme toggle */}
       <button
-        onClick={() => setDark((d) => !d)}
+        onClick={toggleTheme}
         aria-label="Toggle theme"
         className={`absolute right-6 top-6 flex h-7 w-14 items-center rounded-full border p-1 opacity-30 transition-opacity hover:opacity-100 ${
           dark ? "justify-end border-white/20" : "justify-start border-black/15"

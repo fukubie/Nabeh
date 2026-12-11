@@ -10,10 +10,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        {/* Runs before first paint so a saved dark theme does not flash white */}
+        {/* Runs before first paint so a dark theme does not flash white. With nothing saved, follow the system theme */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{if(localStorage.getItem("nabeh.theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}`,
+            __html: `try{var t=localStorage.getItem("nabeh.theme");if(t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.dataset.theme="dark"}catch(e){}`,
           }}
         />
       </head>
