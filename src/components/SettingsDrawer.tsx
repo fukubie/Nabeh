@@ -44,8 +44,8 @@ export default function SettingsDrawer(p: Props) {
   }, [p.open, p.returnFocusRef]);
 
   useEffect(() => {
-    if (p.open && p.settings.source === "screenpipe") listAudioDevices().then(setDevices);
-  }, [p.open, p.settings.source]);
+    if (p.open && p.settings.source === "screenpipe") listAudioDevices(p.settings.screenpipeToken || undefined).then(setDevices);
+  }, [p.open, p.settings.source, p.settings.screenpipeToken]);
 
   const s = p.settings;
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => p.setSettings((prev) => ({ ...prev, [k]: v }));
@@ -206,7 +206,7 @@ export default function SettingsDrawer(p: Props) {
                 <span className="mb-1 block text-xs opacity-60">Audio source</span>
                 <select className={field} value={s.source} onChange={(e) => set("source", e.target.value as Source)}>
                   <option value="mic">Microphone (built-in, Chrome/Edge)</option>
-                  <option value="screenpipe">Screenpipe (advanced, separate app)</option>
+                  <option value="screenpipe">Screenpipe (optional, separate app)</option>
                 </select>
                 {s.source === "mic" && (
                   <>
@@ -233,6 +233,19 @@ export default function SettingsDrawer(p: Props) {
                   </>
                 )}
               </div>
+
+              {s.source === "screenpipe" && (
+              <div>
+                <span className="mb-1 block text-xs opacity-60">Screenpipe API token (optional)</span>
+                <input
+                  type="password"
+                  className={field}
+                  value={s.screenpipeToken}
+                  onChange={(e) => set("screenpipeToken", e.target.value)}
+                  placeholder="Screenpipe → Settings → Privacy → API security"
+                />
+              </div>
+              )}
 
               {s.source === "screenpipe" && (
               <div>
