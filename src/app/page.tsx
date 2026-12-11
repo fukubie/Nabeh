@@ -91,11 +91,13 @@ export default function Home() {
         : activity.thinking
           ? "Thinking…"
           : activity.heard === 0
-            ? loop.settings.simulate
-              ? "Simulating a meeting… first cue in a few seconds."
-              : loop.settings.source === "mic"
-                ? "Listening through your microphone… cues will appear here once someone speaks."
-                : "Listening… cues will appear here once someone speaks."
+            ? !loop.context.trim()
+              ? "What's this meeting about? Press Ctrl/⌘ + . to tell me."
+              : loop.settings.simulate
+                ? "Simulating a meeting… first cue in a few seconds."
+                : loop.settings.source === "mic"
+                  ? "Listening through your microphone… cues will appear here once someone speaks."
+                  : "Listening… cues will appear here once someone speaks."
             : `Listening · ${activity.heard} words heard · ${activity.notesCount} notes saved`;
   const dot =
     status.kind === "live"
