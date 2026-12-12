@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MicListener } from "@/lib/mic";
 import { checkHealth, formatLines, ScreenpipePoller, SIMULATED_DIALOGUE, type TranscriptLine } from "@/lib/screenpipe";
+import { mergeNotes, notesToMarkdown, type Notes } from "@/lib/notes";
 
 export type Provider = "ollama" | "openai" | "anthropic" | "openrouter";
 export type Source = "mic" | "screenpipe";
@@ -19,11 +20,7 @@ export interface Settings {
   simulate: boolean;
 }
 
-export interface Notes {
-  points: string[];
-  decisions: string[];
-  actions: string[];
-}
+export type { Notes };
 
 export type Status = { kind: "live" } | { kind: "paused" } | { kind: "error"; reason: string };
 
@@ -80,27 +77,6 @@ function save(key: string, value: unknown) {
   } catch {
     /* storage unavailable */
   }
-}
-
-export function notesToMarkdown(s: Pick<Session, "startedAt" | "notes">): string {
-  const d = new Date(s.startedAt);
-  const section = (title: string, items: string[], prefix = "- ") =>
-    `## ${title}\n\n${items.length ? items.map((i) => prefix + i).join("\n") : "_None yet._"}\n`;
-  return [
-    `# Meeting Notes — ${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}\n`,
-    section("Key Points", s.notes.points),
-    section("Decisions", s.notes.decisions),
-    section("Action Items", s.notes.actions, "- [ ] "),
-  ].join("\n");
-}
-
-/** Append-only, case-insensitive de-duplicated merge of LLM deltas. */
-function mergeNotes(n: Notes, u: { new_points: string[]; decisions: string[]; action_items: string[] }): Notes {
-  const add = (base: string[], extra: string[]) => {
-    const seen = new Set(base.map((x) => x.toLowerCase()));
-    return [...base, ...extra.filter((x) => !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase()))];
-  };
-  return { points: add(n.points, u.new_points), decisions: add(n.decisions, u.decisions), actions: add(n.actions, u.action_items) };
 }
 
 /** Compressed running summary for the prompt: recent points plus every decision/action. */
