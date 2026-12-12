@@ -40,7 +40,8 @@ Open http://localhost:3000. No meeting or API key handy? Open Settings (**Ctrl/�
 | `src/app/page.tsx` | The main screen: whisper text, status dot, theme toggle |
 | `src/components/SettingsDrawer.tsx` | Everything in the Settings drawer |
 | `src/hooks/useWhisperLoop.ts` | The loop: collect transcript → ask the model → show a whisper → save notes |
-| `src/app/api/whisper/route.ts` | Server route that calls the AI model and writes the notes file |
+| `src/app/api/whisper/route.ts` | Server route that calls the AI model |
+| `src/app/api/notes/route.ts` | Server route that writes the notes file |
 | `src/lib/mic.ts` | Browser speech recognition (microphone) |
 | `src/lib/screenpipe.ts` | Screenpipe client and the simulated meeting |
 

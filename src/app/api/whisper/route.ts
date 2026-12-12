@@ -1,6 +1,4 @@
-import { promises as fs } from "fs";
-import path from "path";
-
+import { isCrossOrigin } from "@/lib/origin";
 import { parseResult } from "@/lib/parse";
 
 export const runtime = "nodejs";
@@ -18,8 +16,6 @@ interface WhisperRequest {
   summary: string;
   recentWhispers: string[];
 }
-
-const NOTES_PATH = path.join(process.cwd(), "notes", "current-meeting.md");
 
 const SYSTEM_PROMPT = `You are a calm, discreet meeting coach whispering to the user on a second monitor during a live call.
 Transcript lines are tagged [You] (the user), [Other] (other participants) or untagged (mixed audio).
@@ -126,20 +122,12 @@ async function callLLM(b: WhisperRequest): Promise<string> {
 }
 
 export async function POST(req: Request) {
-  const origin = req.headers.get("origin");
-  if (origin && new URL(origin).host !== req.headers.get("host")) {
+  if (isCrossOrigin(req)) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
   try {
     const body = await req.json();
-
-    // Notes file writer (client sends the full merged markdown after each tick)
-    if (typeof body.writeNotes === "string") {
-      await fs.mkdir(path.dirname(NOTES_PATH), { recursive: true });
-      await fs.writeFile(NOTES_PATH, body.writeNotes, "utf8");
-      return Response.json({ ok: true });
-    }
 
     const raw = await callLLM(body as WhisperRequest);
     return Response.json(parseResult(raw));

@@ -92,7 +92,7 @@ function compressSummary(n: Notes): string {
 let writeChain: Promise<unknown> = Promise.resolve();
 function writeNotesFile(markdown: string, onSaved?: () => void) {
   writeChain = writeChain
-    .then(() => fetch("/api/whisper", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ writeNotes: markdown }) }))
+    .then(() => fetch("/api/notes", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ markdown }) }))
     .then((r) => r.ok && onSaved?.())
     .catch(() => {});
 }
