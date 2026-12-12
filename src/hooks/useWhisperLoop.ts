@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MicListener } from "@/lib/mic";
-import { checkHealth, formatLines, ScreenpipePoller, SIMULATED_DIALOGUE, type TranscriptLine } from "@/lib/screenpipe";
+import { checkHealth, formatLines, SCREENPIPE_TOKEN_ERROR, ScreenpipePoller, SIMULATED_DIALOGUE, type TranscriptLine } from "@/lib/screenpipe";
 
 export type Provider = "ollama" | "openai" | "anthropic" | "openrouter";
 export type Source = "mic" | "screenpipe";
@@ -15,6 +15,7 @@ export interface Settings {
   source: Source;
   intervalSec: 20 | 30;
   device: string;
+  screenpipeToken: string;
   lang: string;
   simulate: boolean;
 }
@@ -48,6 +49,7 @@ const DEFAULT_SETTINGS: Settings = {
   source: "mic",
   intervalSec: 30,
   device: "",
+  screenpipeToken: "",
   lang: "",
   simulate: false,
 };
@@ -183,8 +185,9 @@ export function useWhisperLoop() {
     } else {
       poller.current ??= new ScreenpipePoller();
       try {
-        lines = await poller.current.poll(s.device || undefined);
-      } catch {
+        lines = await poller.current.poll(s.device || undefined, s.screenpipeToken || undefined);
+      } catch (e) {
+        if (e instanceof Error && e.message === SCREENPIPE_TOKEN_ERROR) throw e;
         const healthy = await checkHealth();
         throw new Error(healthy ? "Screenpipe search failed" : "Screenpipe not reachable at 127.0.0.1:3030");
       }

@@ -1,6 +1,10 @@
 /** Minimal Screenpipe (http://127.0.0.1:3030) client: audio transcript polling, speaker tagging, device listing. */
 
 export const SCREENPIPE_URL = "http://127.0.0.1:3030";
+export const SCREENPIPE_TOKEN_ERROR = "Screenpipe needs its API token — paste it in Settings.";
+
+/** Screenpipe's optional API token (Screenpipe → Settings → Privacy → API security). */
+const auth = (token?: string) => (token ? { Authorization: `Bearer ${token}` } : undefined);
 
 export type Speaker = "You" | "Other" | null;
 
@@ -62,12 +66,13 @@ export class ScreenpipePoller {
     this.cursor = startIso;
   }
 
-  async poll(deviceFilter?: string): Promise<TranscriptLine[]> {
+  async poll(deviceFilter?: string, token?: string): Promise<TranscriptLine[]> {
     const PAGE = 200;
     const items: RawAudioItem[] = [];
     for (let offset = 0; offset < PAGE * 5; offset += PAGE) {
       const params = new URLSearchParams({ content_type: "audio", start_time: this.cursor, limit: String(PAGE), offset: String(offset) });
-      const res = await fetch(`${SCREENPIPE_URL}/search?${params}`, { cache: "no-store", signal: AbortSignal.timeout(5000) });
+      const res = await fetch(`${SCREENPIPE_URL}/search?${params}`, { cache: "no-store", headers: auth(token), signal: AbortSignal.timeout(5000) });
+      if (res.status === 401 || res.status === 403) throw new Error(SCREENPIPE_TOKEN_ERROR);
       if (!res.ok) throw new Error(`Screenpipe ${res.status}`);
       const page = ((await res.json()) as { data?: RawAudioItem[] }).data ?? [];
       items.push(...page);
@@ -96,9 +101,9 @@ export class ScreenpipePoller {
 }
 
 /** Audio devices: Screenpipe's /audio/list, falling back to device names seen in the last hour of audio. */
-export async function listAudioDevices(): Promise<string[]> {
+export async function listAudioDevices(token?: string): Promise<string[]> {
   try {
-    const res = await fetch(`${SCREENPIPE_URL}/audio/list`, { cache: "no-store", signal: AbortSignal.timeout(3000) });
+    const res = await fetch(`${SCREENPIPE_URL}/audio/list`, { cache: "no-store", headers: auth(token), signal: AbortSignal.timeout(3000) });
     if (res.ok) {
       const list = (await res.json()) as Array<{ name?: string } | string>;
       const names = list.map((d) => (typeof d === "string" ? d : d.name ?? "")).filter(Boolean);
@@ -109,7 +114,7 @@ export async function listAudioDevices(): Promise<string[]> {
   }
   try {
     const since = new Date(Date.now() - 3600_000).toISOString();
-    const res = await fetch(`${SCREENPIPE_URL}/search?content_type=audio&limit=100&start_time=${since}`, { cache: "no-store" });
+    const res = await fetch(`${SCREENPIPE_URL}/search?content_type=audio&limit=100&start_time=${since}`, { cache: "no-store", headers: auth(token) });
     const json = (await res.json()) as { data?: RawAudioItem[] };
     return [...new Set((json.data ?? []).map((i) => i.content?.device_name ?? "").filter(Boolean))];
   } catch {
