@@ -111,7 +111,7 @@ export default function SettingsDrawer(p: Props) {
               <label className={label}>Pre-meeting context</label>
               <textarea
                 className={`${field} h-32 resize-y`}
-                placeholder="Talking points, numbers, goals you must not forget…"
+                placeholder="What's this meeting about? Goals, agenda, names, numbers you must not forget…"
                 value={p.context}
                 onChange={(e) => p.setContext(e.target.value)}
               />
