@@ -139,7 +139,8 @@ export function useWhisperLoop() {
   const [error, setError] = useState<string | null>(null);
   const [whisper, setWhisper] = useState<Whisper | null>(null);
   const [hydrated, setHydrated] = useState(false);
-  const [sharing, setSharing] = useState(false); // a meeting tab is shared; only its listener runs
+  const [sharing, setSharing] = useState(false); // a meeting tab is shared and its listener runs beside the mic
+  const [tabError, setTabError] = useState<string | null>(null); // kept apart so the loop's own success doesn't clear it
   const [activity, setActivity] = useState<Omit<Activity, "notesCount">>({ lastCheck: null, heard: 0, thinking: false, savedAt: null });
   const markSaved = useCallback(() => setActivity((a) => ({ ...a, savedAt: Date.now() })), []);
 
@@ -185,7 +186,9 @@ export function useWhisperLoop() {
       if (!listeners.length) throw new Error("Microphone not started");
       const failed = listeners.find((l) => l.error);
       if (failed?.error) throw new Error(failed.error);
-      lines = listeners.flatMap((l) => l.drain());
+      const own = mic.current?.drain() ?? [];
+      // With a tab shared, the mic hears only you (headphones), so tag it; otherwise it stays untagged.
+      lines = [...(tab.current ? own.map((l) => ({ ...l, speaker: "You" as const })) : own), ...(tab.current?.drain() ?? [])];
     } else {
       poller.current ??= new ScreenpipePoller();
       try {
@@ -274,7 +277,8 @@ export function useWhisperLoop() {
 
   /** Listen to a shared meeting tab's audio (the other side). Stopping the share in the browser ends it. */
   const shareTab = useCallback(async () => {
-    if (!navigator.mediaDevices?.getDisplayMedia) return setError(TAB_UNSUPPORTED);
+    setTabError(null);
+    if (!navigator.mediaDevices?.getDisplayMedia) return setTabError(TAB_UNSUPPORTED);
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
@@ -283,13 +287,13 @@ export function useWhisperLoop() {
     }
     stream.getVideoTracks().forEach((t) => t.stop());
     const audio = stream.getAudioTracks()[0];
-    if (!audio) return setError('No tab audio — share again and tick "Share tab audio" in the browser dialog.');
+    if (!audio) return setTabError(TAB_UNSUPPORTED);
     stopTab();
     const t = new MicListener(settingsRef.current.lang, audio);
     t.start();
     if (t.error) {
       t.stop();
-      return setError(t.error);
+      return setTabError(t.error);
     }
     audio.addEventListener("ended", () => tab.current === t && stopTab());
     tab.current = t;
@@ -297,20 +301,21 @@ export function useWhisperLoop() {
   }, [stopTab]);
 
   useEffect(() => stopTab, [stopTab]);
+  useEffect(() => void (paused && stopTab()), [paused, stopTab]); // pausing stops the share, like the mic
 
   // Reset ingestion only when the source changes.
   useEffect(() => {
     stopTab();
+    setTabError(null);
     poller.current = !settings.simulate && settings.source === "screenpipe" ? new ScreenpipePoller() : null;
     buffer.current = [];
     pending.current = 0;
     fresh.current = 0;
   }, [settings.simulate, settings.source, stopTab]);
 
-  // Browser mic runs only while live (stops when paused, simulated, on Screenpipe, or while a tab is shared:
-  // two recognitions at once is unconfirmed in Chrome, so the tab listener runs alone).
+  // Browser mic runs only while live (stops when paused, simulated, or on Screenpipe).
   useEffect(() => {
-    if (!hydrated || paused || sharing || settings.simulate || settings.source !== "mic") return;
+    if (!hydrated || paused || settings.simulate || settings.source !== "mic") return;
     const m = new MicListener(settings.lang);
     mic.current = m;
     m.start();
@@ -318,7 +323,7 @@ export function useWhisperLoop() {
       m.stop();
       if (mic.current === m) mic.current = null;
     };
-  }, [hydrated, paused, sharing, settings.lang, settings.simulate, settings.source]);
+  }, [hydrated, paused, settings.lang, settings.simulate, settings.source]);
 
   // Interval loop; changing the interval keeps the poller cursor and buffer intact.
   useEffect(() => {
@@ -333,7 +338,8 @@ export function useWhisperLoop() {
 
   useEffect(() => () => clearTimeout(fadeTimer.current), []);
 
-  const status: Status = paused ? { kind: "paused" } : error ? { kind: "error", reason: error } : { kind: "live" };
+  const problem = error ?? tabError;
+  const status: Status = paused ? { kind: "paused" } : problem ? { kind: "error", reason: problem } : { kind: "live" };
 
   const setContext = (context: string) => setSession((s) => ({ ...s, context }));
 
