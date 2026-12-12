@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MicListener } from "@/lib/mic";
 import { mergeNotes, notesToMarkdown, type Notes } from "@/lib/notes";
+import { isOpeningCall } from "@/lib/opening";
 import { checkHealth, formatLines, SCREENPIPE_TOKEN_ERROR, ScreenpipePoller, SIMULATED_DIALOGUE, type TranscriptLine } from "@/lib/screenpipe";
 
 export type Provider = "ollama" | "openai" | "anthropic" | "openrouter";
@@ -183,7 +184,7 @@ export function useWhisperLoop() {
       const s = settingsRef.current;
       const sess = sessionRef.current;
       // Opening whisper: the first call of a meeting may go out in silence if there is pre-meeting context.
-      const opening = pending.current === 0 && !called.current && sess.whispers.length === 0 && sess.context.trim() !== "";
+      const opening = isOpeningCall(called.current, pending.current, sess.whispers.length, sess.context);
       if (pending.current === 0 && !opening) {
         setError(null);
         return; // silence gate: no new words, no LLM call
