@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MicListener } from "@/lib/mic";
 import { mergeNotes, notesToMarkdown, type Notes } from "@/lib/notes";
+import { isOpeningCall } from "@/lib/opening";
 import { checkHealth, formatLines, SCREENPIPE_TOKEN_ERROR, ScreenpipePoller, SIMULATED_DIALOGUE, type TranscriptLine } from "@/lib/screenpipe";
 
 export type Provider = "ollama" | "openai" | "anthropic" | "openrouter";
@@ -124,6 +125,7 @@ export function useWhisperLoop() {
   const pending = useRef(0); // words received since the last successful LLM call
   const fresh = useRef(0); // buffer lines not yet processed by the LLM
   const epoch = useRef(0); // bumps on New Meeting so in-flight results from the old meeting are dropped
+  const called = useRef(false); // an LLM call was made this meeting (the opening whisper fires at most once)
   const poller = useRef<ScreenpipePoller | null>(null);
   const mic = useRef<MicListener | null>(null);
   const simIndex = useRef(0);
@@ -179,12 +181,15 @@ export function useWhisperLoop() {
     const myEpoch = epoch.current;
     try {
       await ingest();
-      if (pending.current === 0) {
+      const s = settingsRef.current;
+      const sess = sessionRef.current;
+      // Opening whisper: the first call of a meeting may go out in silence if there is pre-meeting context.
+      const opening = isOpeningCall(called.current, pending.current, sess.whispers.length, sess.context);
+      if (pending.current === 0 && !opening) {
         setError(null);
         return; // silence gate: no new words, no LLM call
       }
-      const s = settingsRef.current;
-      const sess = sessionRef.current;
+      called.current = true; // set before the call so an error or empty whisper can't repeat the opening
       setActivity((a) => ({ ...a, thinking: true }));
       const res = await fetch("/api/whisper", {
         method: "POST",
@@ -194,7 +199,7 @@ export function useWhisperLoop() {
           model: s.models[s.provider],
           apiKey: s.apiKeys[s.provider] || undefined,
           ollamaUrl: s.ollamaUrl,
-          transcript: formatTranscript(buffer.current, fresh.current),
+          transcript: opening ? "" : formatTranscript(buffer.current, fresh.current),
           context: sess.context,
           summary: compressSummary(sess.notes),
           recentWhispers: sess.whispers.slice(-5),
@@ -289,6 +294,7 @@ export function useWhisperLoop() {
   const newMeeting = useCallback(() => {
     downloadMarkdown();
     epoch.current++;
+    called.current = false;
     const blank = newSession();
     sessionRef.current = blank;
     setSession(blank);

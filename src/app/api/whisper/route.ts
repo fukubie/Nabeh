@@ -30,6 +30,7 @@ Reply with ONLY a JSON object, no prose, no code fences:
 - A question was asked or a fact/number is needed or wrong -> "It's actually <concise answer/correction>."
 - User talking too long or drifting -> "Wrap up this point and ask what they think about <next topic>."
 - Conversation flowing smoothly -> natural, varied reassurance (e.g. "Good pace. I've got the notes covered—just stay present.").
+If the transcript is empty, the meeting is just starting: whisper the single most important thing from the pre-meeting context.
 NEVER repeat or closely paraphrase any of the recent whispers. Vary wording every time.
 
 "notes_update" holds ONLY genuinely new information from the "(new since last check)" lines that is not already in the running summary.
