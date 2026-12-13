@@ -91,12 +91,16 @@ function compressSummary(n: Notes): string {
 
 // Serialized so an older write can never land after a newer one.
 let writeChain: Promise<unknown> = Promise.resolve();
-function writeNotesFile(markdown: string, onSaved?: () => void) {
+function writeNotesFile(markdown: string, onSaved?: () => void, onFailed?: () => void) {
   writeChain = writeChain
     .then(() => fetch("/api/notes", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ markdown }) }))
-    .then((r) => r.ok && onSaved?.())
-    .catch(() => {});
+    .then((r) => (r.ok ? onSaved?.() : onFailed?.()))
+    .catch(() => onFailed?.());
 }
+
+const SAVE_ERROR = "Couldn't save notes to notes/current-meeting.md. Use Download to keep a copy.";
+/** Clears an error but keeps the save error: only a successful save may clear that. */
+const keepSaveError = (e: string | null) => (e === SAVE_ERROR ? e : null);
 
 /** Earlier lines give the LLM context; only lines after the marker are new since the last call. */
 function formatTranscript(lines: TranscriptLine[], fresh: number): string {
@@ -115,7 +119,11 @@ export function useWhisperLoop() {
   const [whisper, setWhisper] = useState<Whisper | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [activity, setActivity] = useState<Omit<Activity, "notesCount">>({ lastCheck: null, heard: 0, thinking: false, savedAt: null });
-  const markSaved = useCallback(() => setActivity((a) => ({ ...a, savedAt: Date.now() })), []);
+  const markSaved = useCallback(() => {
+    setActivity((a) => ({ ...a, savedAt: Date.now() }));
+    setError((e) => (e === SAVE_ERROR ? null : e));
+  }, []);
+  const markSaveFailed = useCallback(() => setError(SAVE_ERROR), []);
 
   const settingsRef = useRef(settings);
   const sessionRef = useRef(session);
@@ -186,7 +194,7 @@ export function useWhisperLoop() {
       // Opening whisper: the first call of a meeting may go out in silence if there is pre-meeting context.
       const opening = isOpeningCall(called.current, pending.current, sess.whispers.length, sess.context);
       if (pending.current === 0 && !opening) {
-        setError(null);
+        setError(keepSaveError);
         return; // silence gate: no new words, no LLM call
       }
       called.current = true; // set before the call so an error or empty whisper can't repeat the opening
@@ -223,7 +231,7 @@ export function useWhisperLoop() {
           whispers: data.whisper ? [...prev.whispers, data.whisper].slice(-20) : prev.whispers,
         };
         sessionRef.current = next;
-        writeNotesFile(notesToMarkdown(next), markSaved);
+        writeNotesFile(notesToMarkdown(next), markSaved, markSaveFailed);
         return next;
       });
 
@@ -232,14 +240,14 @@ export function useWhisperLoop() {
         clearTimeout(fadeTimer.current);
         fadeTimer.current = setTimeout(() => setWhisper(null), FADE_MS);
       }
-      setError(null);
+      setError(keepSaveError);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       inFlight.current = false;
       setActivity((a) => ({ ...a, thinking: false }));
     }
-  }, [ingest, markSaved]);
+  }, [ingest, markSaved, markSaveFailed]);
 
   // Reset ingestion only when the source changes.
   useEffect(() => {
@@ -306,8 +314,8 @@ export function useWhisperLoop() {
     clearTimeout(fadeTimer.current);
     setWhisper(null);
     setActivity({ lastCheck: null, heard: 0, thinking: false, savedAt: null });
-    writeNotesFile(notesToMarkdown(blank), markSaved);
-  }, [downloadMarkdown, markSaved]);
+    writeNotesFile(notesToMarkdown(blank), markSaved, markSaveFailed);
+  }, [downloadMarkdown, markSaved, markSaveFailed]);
 
   return {
     settings,
