@@ -167,7 +167,10 @@ export function useWhisperLoop() {
     } else if (s.source === "mic") {
       const listener = tab.current ?? mic.current; // a shared tab replaces the mic while it runs
       if (!listener) throw new Error("Microphone not started");
-      if (listener.error) throw new Error(listener.error);
+      if (listener.error) {
+        if (listener === tab.current) setTabTrack(null); // tab failed: drop it so the mic comes back
+        throw new Error(listener.error);
+      }
       lines = listener.drain();
     } else {
       poller.current ??= new ScreenpipePoller();
