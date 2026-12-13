@@ -28,6 +28,9 @@ interface Props {
   statusLine: string;
   statusError: boolean;
   activityLines: string[];
+  tabShared: boolean;
+  onShareTab: () => void;
+  onStopTab: () => void;
 }
 
 export default function SettingsDrawer(p: Props) {
@@ -230,6 +233,11 @@ export default function SettingsDrawer(p: Props) {
                     <span className="mt-1 block text-xs opacity-50">
                       Leave blank to use your browser language. Use speakers instead of headphones so it can hear the other side of the call too.
                     </span>
+                    {!s.simulate && (
+                      <button className={`${btn} mt-3`} onClick={p.tabShared ? p.onStopTab : p.onShareTab}>
+                        {p.tabShared ? "Stop listening to tab" : "Share meeting tab"}
+                      </button>
+                    )}
                   </>
                 )}
               </div>

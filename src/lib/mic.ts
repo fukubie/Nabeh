@@ -2,6 +2,7 @@
  * Built-in audio source: the browser's own speech recognition (Chrome / Edge), no install needed.
  * It hears whatever the microphone hears, so with speakers on it picks up both sides of the call;
  * with headphones it only hears you. Lines are untagged because a single mic stream is mixed.
+ * Given a MediaStreamTrack (a shared meeting tab), it transcribes that track instead and tags lines "Other".
  */
 import type { TranscriptLine } from "./screenpipe";
 
@@ -12,6 +13,8 @@ export function micSupported(): boolean {
   return typeof window !== "undefined" && !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
 }
 
+export const TAB_UNSUPPORTED = "This browser can't listen to a tab yet — use speakers instead.";
+
 export class MicListener {
   private rec: Recognition | null = null;
   private queue: TranscriptLine[] = [];
@@ -19,7 +22,10 @@ export class MicListener {
   private n = 0;
   error: string | null = null;
 
-  constructor(private lang = "") {}
+  constructor(
+    private lang = "",
+    private track?: MediaStreamTrack,
+  ) {}
 
   start() {
     if (this.running) return;
@@ -37,11 +43,17 @@ export class MicListener {
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const r = e.results[i];
         const text = r.isFinal ? String(r[0]?.transcript ?? "").trim() : "";
-        if (text) this.queue.push({ key: `mic-${++this.n}`, timestamp: new Date().toISOString(), text, device: "microphone", speaker: null });
+        if (!text) continue;
+        const timestamp = new Date().toISOString();
+        if (this.track) this.queue.push({ key: `tab-${++this.n}`, timestamp, text, device: "tab", speaker: "Other" });
+        else this.queue.push({ key: `mic-${++this.n}`, timestamp, text, device: "microphone", speaker: null });
       }
     };
     rec.onerror = (e: any) => {
-      if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+      if (this.track && ["not-allowed", "service-not-allowed", "audio-capture"].includes(e.error)) {
+        this.error = TAB_UNSUPPORTED;
+        this.running = false;
+      } else if (e.error === "not-allowed" || e.error === "service-not-allowed") {
         this.error = "Microphone is blocked — click the mic/lock icon in the address bar and allow it, then reload.";
         this.running = false;
       } else if (e.error === "audio-capture") {
@@ -62,12 +74,20 @@ export class MicListener {
     };
     this.rec = rec;
     this.running = true;
-    this.safeStart();
+    if (!this.track) return this.safeStart();
+    try {
+      rec.start(this.track);
+    } catch {
+      this.error = TAB_UNSUPPORTED; // start(track) not supported here
+      this.running = false;
+    }
   }
 
   private safeStart() {
+    if (this.track?.readyState === "ended") return void (this.running = false);
     try {
-      this.rec?.start();
+      if (this.track) this.rec?.start(this.track);
+      else this.rec?.start();
     } catch {
       /* already started */
     }
