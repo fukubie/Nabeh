@@ -165,13 +165,16 @@ export function useWhisperLoop() {
         lines.push({ key: `sim-${simIndex.current}`, timestamp: new Date().toISOString(), text, device: "simulated", speaker });
       }
     } else if (s.source === "mic") {
-      const listener = tab.current ?? mic.current; // a shared tab replaces the mic while it runs
-      if (!listener) throw new Error("Microphone not started");
-      if (listener.error) {
-        if (listener === tab.current) setTabTrack(null); // tab failed: drop it so the mic comes back
-        throw new Error(listener.error);
+      if (!mic.current) throw new Error("Microphone not started");
+      if (mic.current.error) throw new Error(mic.current.error);
+      const t = tab.current;
+      if (t?.error) {
+        setTabTrack(null); // tab failed: drop it and release the track
+        throw new Error(t.error);
       }
-      lines = listener.drain();
+      lines = mic.current.drain();
+      // With a tab shared, the mic hears you and the tab the other side.
+      if (t) lines = [...lines.map((l) => ({ ...l, speaker: "You" as const })), ...t.drain()];
     } else {
       poller.current ??= new ScreenpipePoller();
       try {
@@ -263,9 +266,9 @@ export function useWhisperLoop() {
     fresh.current = 0;
   }, [settings.simulate, settings.source]);
 
-  // Browser mic runs only while live (stops when paused, simulated, on Screenpipe, or while a tab is shared).
+  // Browser mic runs only while live (stops when paused, simulated, or on Screenpipe).
   useEffect(() => {
-    if (!hydrated || paused || settings.simulate || settings.source !== "mic" || tabTrack) return;
+    if (!hydrated || paused || settings.simulate || settings.source !== "mic") return;
     const m = new MicListener(settings.lang);
     mic.current = m;
     m.start();
@@ -273,11 +276,11 @@ export function useWhisperLoop() {
       m.stop();
       if (mic.current === m) mic.current = null;
     };
-  }, [hydrated, paused, settings.lang, settings.simulate, settings.source, tabTrack]);
+  }, [hydrated, paused, settings.lang, settings.simulate, settings.source]);
 
   const stopTab = useCallback(() => setTabTrack(null), []);
 
-  // Shared tab: one recognition at a time (Chrome aborts the other), so it runs instead of the mic.
+  // Shared tab: its own recognition runs beside the mic.
   useEffect(() => {
     if (!tabTrack || paused || settings.simulate || settings.source !== "mic") return;
     const m = new MicListener(settings.lang, tabTrack);
