@@ -312,7 +312,7 @@ export function useWhisperLoop() {
     const track = stream.getAudioTracks()[0];
     if (!track) return setError("No tab audio was shared — share the tab again with “Share tab audio” ticked.");
     track.addEventListener("ended", stopTab); // user clicked "Stop sharing"
-    setError(null);
+    setError(keepSaveError);
     setTabTrack(track);
   }, [stopTab]);
 
