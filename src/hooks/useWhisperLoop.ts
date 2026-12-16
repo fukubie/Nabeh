@@ -60,6 +60,7 @@ interface Session {
   context: string;
   notes: Notes;
   whispers: string[];
+  title?: string; // the shared tab's label, if a tab was shared
 }
 
 const newSession = (): Session => ({ startedAt: new Date().toISOString(), context: "", notes: EMPTY_NOTES, whispers: [] });
@@ -138,6 +139,7 @@ export function useWhisperLoop() {
   const mic = useRef<MicListener | null>(null);
   const tab = useRef<MicListener | null>(null);
   const [tabTrack, setTabTrack] = useState<MediaStreamTrack | null>(null);
+  const [meetingEnded, setMeetingEnded] = useState(false);
   const simIndex = useRef(0);
   const fadeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -303,6 +305,15 @@ export function useWhisperLoop() {
   }, [settings.simulate, settings.source, stopTab]);
   useEffect(() => () => tabTrack?.stop(), [tabTrack]);
 
+  // The shared tab is the meeting: when it ends, stop listening to it and save the notes once more.
+  const endMeeting = useCallback(() => {
+    stopTab();
+    writeNotesFile(notesToMarkdown(sessionRef.current), () => {
+      markSaved();
+      setMeetingEnded(true);
+    }, markSaveFailed);
+  }, [markSaved, markSaveFailed, stopTab]);
+
   const shareTab = useCallback(async () => {
     if (!micSupported() || !navigator.mediaDevices?.getDisplayMedia) return setError(TAB_UNSUPPORTED);
     let stream: MediaStream;
@@ -314,10 +325,13 @@ export function useWhisperLoop() {
     stream.getVideoTracks().forEach((t) => t.stop());
     const track = stream.getAudioTracks()[0];
     if (!track) return setError("No tab audio was shared — share the tab again with “Share tab audio” ticked.");
-    track.addEventListener("ended", stopTab); // user clicked "Stop sharing"
+    track.addEventListener("ended", endMeeting); // user clicked "Stop sharing" or closed the tab
     setError(keepSaveError);
+    setMeetingEnded(false);
+    // Chrome and Edge label every tab's audio "Tab audio"; that names nothing, so keep the default heading.
+    if (track.label && track.label !== "Tab audio") setSession((s) => ({ ...s, title: track.label }));
     setTabTrack(track);
-  }, [stopTab]);
+  }, [endMeeting]);
 
   // Interval loop; changing the interval keeps the poller cursor and buffer intact.
   useEffect(() => {
@@ -363,6 +377,7 @@ export function useWhisperLoop() {
     if (poller.current) poller.current = new ScreenpipePoller();
     clearTimeout(fadeTimer.current);
     setWhisper(null);
+    setMeetingEnded(false);
     setActivity({ lastCheck: null, heard: 0, thinking: false, savedAt: null });
     writeNotesFile(notesToMarkdown(blank), markSaved, markSaveFailed);
   }, [downloadMarkdown, markSaved, markSaveFailed]);
@@ -374,6 +389,7 @@ export function useWhisperLoop() {
     activity: { ...activity, notesCount: session.notes.points.length + session.notes.decisions.length + session.notes.actions.length } as Activity,
     togglePaused: () => setPaused((p) => !p),
     tabShared: !!tabTrack,
+    meetingEnded,
     shareTab,
     stopTab,
     whisper,

@@ -85,7 +85,9 @@ export default function Home() {
           : /no ai model found|screenpipe|microphone|browser|speech|tab audio/i.test(status.reason)
             ? status.reason
             : `Couldn't reach the model: ${status.reason}`
-        : activity.thinking
+        : loop.meetingEnded
+          ? "Meeting ended. Notes saved."
+          : activity.thinking
           ? "Thinking…"
           : activity.heard === 0
             ? !loop.context.trim()

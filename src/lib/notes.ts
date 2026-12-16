@@ -4,12 +4,12 @@ export interface Notes {
   actions: string[];
 }
 
-export function notesToMarkdown(s: { startedAt: string; notes: Notes }): string {
+export function notesToMarkdown(s: { startedAt: string; notes: Notes; title?: string }): string {
   const d = new Date(s.startedAt);
   const section = (title: string, items: string[], prefix = "- ") =>
     `## ${title}\n\n${items.length ? items.map((i) => prefix + i).join("\n") : "_None yet._"}\n`;
   return [
-    `# Meeting Notes — ${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}\n`,
+    `# ${s.title ? `${s.title} ·` : "Meeting Notes —"} ${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}\n`,
     section("Key Points", s.notes.points),
     section("Decisions", s.notes.decisions),
     section("Action Items", s.notes.actions, "- [ ] "),
