@@ -56,14 +56,22 @@ const WINDOW_LINES = 30;
 const K = { settings: "nabeh.settings", session: "nabeh.session" };
 
 interface Session {
+  started: boolean;
   startedAt: string;
   context: string;
   notes: Notes;
   whispers: string[];
-  title?: string; // the shared tab's label, if a tab was shared
+  title: string;
 }
 
-const newSession = (): Session => ({ startedAt: new Date().toISOString(), context: "", notes: EMPTY_NOTES, whispers: [] });
+const newSession = (): Session => ({
+  started: false,
+  startedAt: new Date().toISOString(),
+  title: "",
+  context: "",
+  notes: EMPTY_NOTES,
+  whispers: [],
+});
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -157,7 +165,7 @@ export function useWhisperLoop() {
   useEffect(() => void (hydrated && save(K.settings, settings)), [settings, hydrated]);
   useEffect(() => void (hydrated && save(K.session, session)), [session, hydrated]);
 
-  const ingest = useCallback(async () => {
+  const ingest = useCallback(async (myEpoch: number) => {
     const s = settingsRef.current;
     let lines: TranscriptLine[] = [];
     if (s.simulate) {
@@ -187,6 +195,7 @@ export function useWhisperLoop() {
         throw new Error(healthy ? "Screenpipe search failed" : "Screenpipe not reachable at 127.0.0.1:3030");
       }
     }
+    if (myEpoch !== epoch.current) return; // Screenpipe may have finished after New Meeting
     buffer.current = [...buffer.current, ...lines].slice(-WINDOW_LINES);
     fresh.current = Math.min(fresh.current + lines.length, buffer.current.length);
     const words = lines.reduce((n, l) => n + l.text.split(/\s+/).filter(Boolean).length, 0);
@@ -199,7 +208,8 @@ export function useWhisperLoop() {
     inFlight.current = true;
     const myEpoch = epoch.current;
     try {
-      await ingest();
+      await ingest(myEpoch);
+      if (myEpoch !== epoch.current) return;
       const s = settingsRef.current;
       const sess = sessionRef.current;
       // Opening whisper: the first call of a meeting may go out in silence if there is pre-meeting context.
@@ -253,24 +263,26 @@ export function useWhisperLoop() {
       }
       setError(keepSaveError);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      if (myEpoch === epoch.current) setError(e instanceof Error ? e.message : String(e));
     } finally {
       inFlight.current = false;
       setActivity((a) => ({ ...a, thinking: false }));
     }
   }, [ingest, markSaved, markSaveFailed]);
 
-  // Reset ingestion only when the source changes.
+  const started = session.started || settings.simulate;
+
+  // Start the Screenpipe cursor at the meeting start, never while the card is open.
   useEffect(() => {
-    poller.current = !settings.simulate && settings.source === "screenpipe" ? new ScreenpipePoller() : null;
+    poller.current = started && !settings.simulate && settings.source === "screenpipe" ? new ScreenpipePoller() : null;
     buffer.current = [];
     pending.current = 0;
     fresh.current = 0;
-  }, [settings.simulate, settings.source]);
+  }, [started, settings.simulate, settings.source]);
 
   // Browser mic runs only while live (stops when paused, simulated, or on Screenpipe).
   useEffect(() => {
-    if (!hydrated || paused || settings.simulate || settings.source !== "mic") return;
+    if (!started || paused || settings.simulate || settings.source !== "mic") return;
     const m = new MicListener(settings.lang);
     mic.current = m;
     m.start();
@@ -278,13 +290,13 @@ export function useWhisperLoop() {
       m.stop();
       if (mic.current === m) mic.current = null;
     };
-  }, [hydrated, paused, settings.lang, settings.simulate, settings.source]);
+  }, [started, paused, settings.lang, settings.simulate, settings.source]);
 
   const stopTab = useCallback(() => setTabTrack(null), []);
 
   // Shared tab: its own recognition runs beside the mic.
   useEffect(() => {
-    if (!tabTrack || paused || settings.simulate || settings.source !== "mic") return;
+    if (!started || !tabTrack || paused || settings.simulate || settings.source !== "mic") return;
     const m = new MicListener(settings.lang, tabTrack);
     m.start();
     if (m.error) {
@@ -297,7 +309,7 @@ export function useWhisperLoop() {
       m.stop();
       if (tab.current === m) tab.current = null;
     };
-  }, [paused, settings.lang, settings.simulate, settings.source, stopTab, tabTrack]);
+  }, [started, paused, settings.lang, settings.simulate, settings.source, stopTab, tabTrack]);
 
   // Stop sharing on Screenpipe or simulate; release the old track whenever it changes or on unmount.
   useEffect(() => {
@@ -314,13 +326,27 @@ export function useWhisperLoop() {
     }, markSaveFailed);
   }, [markSaved, markSaveFailed, stopTab]);
 
+  const start = useCallback(() => {
+    const current = sessionRef.current;
+    if (current.started) return;
+    const next = { ...current, started: true, startedAt: new Date().toISOString(), title: current.title.trim() };
+    setSession(next);
+    setError(keepSaveError);
+    writeNotesFile(notesToMarkdown(next), markSaved, markSaveFailed);
+  }, [markSaved, markSaveFailed]);
+
   const shareTab = useCallback(async () => {
     if (!micSupported() || !navigator.mediaDevices?.getDisplayMedia) return setError(TAB_UNSUPPORTED);
+    const myEpoch = epoch.current;
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
     } catch {
       return; // picker cancelled
+    }
+    if (myEpoch !== epoch.current || settingsRef.current.simulate || settingsRef.current.source !== "mic") {
+      stream.getTracks().forEach((t) => t.stop());
+      return;
     }
     stream.getVideoTracks().forEach((t) => t.stop());
     const track = stream.getAudioTracks()[0];
@@ -328,21 +354,20 @@ export function useWhisperLoop() {
     track.addEventListener("ended", endMeeting); // user clicked "Stop sharing" or closed the tab
     setError(keepSaveError);
     setMeetingEnded(false);
-    // Chrome and Edge label every tab's audio "Tab audio"; that names nothing, so keep the default heading.
-    if (track.label && track.label !== "Tab audio") setSession((s) => ({ ...s, title: track.label }));
     setTabTrack(track);
-  }, [endMeeting]);
+    start();
+  }, [endMeeting, start]);
 
   // Interval loop; changing the interval keeps the poller cursor and buffer intact.
   useEffect(() => {
-    if (!hydrated) return;
+    if (!started) return;
     const first = setTimeout(tick, settings.simulate ? 1500 : 3000);
     const id = setInterval(tick, settings.intervalSec * 1000);
     return () => {
       clearTimeout(first);
       clearInterval(id);
     };
-  }, [hydrated, settings.intervalSec, settings.simulate, settings.source, tick]);
+  }, [started, settings.intervalSec, settings.simulate, settings.source, tick]);
 
   useEffect(() => () => clearTimeout(fadeTimer.current), []);
 
@@ -374,15 +399,22 @@ export function useWhisperLoop() {
     pending.current = 0;
     fresh.current = 0;
     simIndex.current = 0;
-    if (poller.current) poller.current = new ScreenpipePoller();
+    stopTab();
+    setPaused(false);
+    setError(null);
     clearTimeout(fadeTimer.current);
     setWhisper(null);
     setMeetingEnded(false);
     setActivity({ lastCheck: null, heard: 0, thinking: false, savedAt: null });
     writeNotesFile(notesToMarkdown(blank), markSaved, markSaveFailed);
-  }, [downloadMarkdown, markSaved, markSaveFailed]);
+  }, [downloadMarkdown, markSaved, markSaveFailed, stopTab]);
 
   return {
+    hydrated,
+    started,
+    start,
+    title: session.title,
+    setTitle: (title: string) => setSession((s) => ({ ...s, title })),
     settings,
     setSettings,
     status,
