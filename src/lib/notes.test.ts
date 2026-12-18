@@ -37,12 +37,12 @@ describe("notesToMarkdown", () => {
     expect(md).toContain("## Action Items\n\n_None yet._\n");
   });
 
-  it("titles the notes after the shared tab", () => {
+  it("uses the meeting name as the notes title", () => {
     const md = notesToMarkdown({ startedAt, notes: empty, title: "Weekly sync" });
     expect(md.split("\n")[0]).toMatch(/^# Weekly sync · /);
   });
 
-  it("keeps the default heading when no tab is shared", () => {
+  it("keeps the default heading when the meeting has no name", () => {
     const md = notesToMarkdown({ startedAt, notes: empty });
     expect(md.split("\n")[0]).toMatch(/^# Meeting Notes — /);
   });

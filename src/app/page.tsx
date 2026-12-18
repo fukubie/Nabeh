@@ -4,6 +4,7 @@ import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { Moon, Settings2, Sun } from "lucide-react";
 import { type DragEvent, useEffect, useRef, useState } from "react";
 import SettingsDrawer from "@/components/SettingsDrawer";
+import StartCard from "@/components/StartCard";
 import { useWhisperLoop } from "@/hooks/useWhisperLoop";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -90,7 +91,7 @@ export default function Home() {
           : activity.thinking
           ? "Thinking…"
           : activity.heard === 0
-            ? !loop.context.trim()
+            ? !loop.title && !loop.context.trim()
               ? "What's this meeting about? Press Ctrl/⌘ + . to tell me."
               : loop.settings.simulate
                 ? "Simulating a meeting… first cue in a few seconds."
@@ -112,8 +113,21 @@ export default function Home() {
       onDragOver={(e) => e.preventDefault()}
       onDrop={onDrop}
     >
+      {loop.hydrated && !loop.started && (
+        <StartCard
+          title={loop.title}
+          setTitle={loop.setTitle}
+          context={loop.context}
+          setContext={loop.setContext}
+          source={loop.settings.source}
+          error={status.kind === "error" ? status.reason : null}
+          onStart={loop.start}
+          onShareTab={loop.shareTab}
+        />
+      )}
+
       {/* Whisper */}
-      <div className="max-w-2xl px-8 text-center" aria-live="polite">
+      <div hidden={!loop.started} className="max-w-2xl px-8 text-center" aria-live="polite">
         <AnimatePresence mode="wait">
           {loop.whisper && (
             <motion.p
@@ -127,7 +141,7 @@ export default function Home() {
               {loop.whisper.text}
             </motion.p>
           )}
-          {!loop.whisper && (
+          {loop.started && !loop.whisper && (
             <motion.p
               key={`hint-${hint}`}
               className="text-sm tracking-wide"
@@ -155,6 +169,7 @@ export default function Home() {
 
       {/* Status dot */}
       <button
+        hidden={!loop.started}
         onClick={loop.togglePaused}
         title={dot.title}
         aria-label={dot.title}
@@ -225,8 +240,11 @@ export default function Home() {
         setContext={loop.setContext}
         markdown={loop.markdown}
         onDownload={loop.downloadMarkdown}
-        onNewMeeting={loop.newMeeting}
-        statusLine={dot.title}
+        onNewMeeting={() => {
+          loop.newMeeting();
+          setDrawer(false);
+        }}
+        statusLine={loop.started || status.kind === "error" ? dot.title : "Waiting to start"}
         statusError={status.kind === "error"}
         tabShared={loop.tabShared}
         onShareTab={loop.shareTab}
