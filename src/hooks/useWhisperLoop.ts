@@ -62,6 +62,7 @@ interface Session {
   notes: Notes;
   whispers: string[];
   title: string;
+  beforeSim?: Pick<Session, "notes" | "whispers">; // what to go back to when Simulate is turned off
 }
 
 const newSession = (): Session => ({
@@ -141,7 +142,7 @@ export function useWhisperLoop() {
   const buffer = useRef<TranscriptLine[]>([]);
   const pending = useRef(0); // words received since the last successful LLM call
   const fresh = useRef(0); // buffer lines not yet processed by the LLM
-  const epoch = useRef(0); // bumps on New Meeting so in-flight results from the old meeting are dropped
+  const epoch = useRef(0); // bumps on New Meeting and when Simulate ends, so in-flight results from before are dropped
   const called = useRef(false); // an LLM call was made this meeting (the opening whisper fires at most once)
   const poller = useRef<ScreenpipePoller | null>(null);
   const mic = useRef<MicListener | null>(null);
@@ -250,6 +251,7 @@ export function useWhisperLoop() {
           ...prev,
           notes: mergeNotes(prev.notes, data.notes_update),
           whispers: data.whisper ? [...prev.whispers, data.whisper].slice(-20) : prev.whispers,
+          beforeSim: s.simulate ? (prev.beforeSim ?? { notes: prev.notes, whispers: prev.whispers }) : undefined,
         };
         sessionRef.current = next;
         writeNotesFile(notesToMarkdown(next), markSaved, markSaveFailed);
@@ -389,26 +391,45 @@ export function useWhisperLoop() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }, [markdown, session.startedAt]);
 
-  const newMeeting = useCallback(() => {
-    downloadMarkdown();
+  // Shared by New Meeting and the end of a simulation: drop any reply on its way, the tip on screen and the counters.
+  const resetLoop = useCallback(() => {
     epoch.current++;
     called.current = false;
+    simIndex.current = 0;
+    clearTimeout(fadeTimer.current);
+    setWhisper(null);
+    setActivity({ lastCheck: null, heard: 0, thinking: false, savedAt: null });
+  }, []);
+
+  // Runs on the user's click, not in an effect, so loading saved settings can't look like "turned off".
+  const changeSettings = (update: (s: Settings) => Settings) => {
+    setSettings(update);
+    if (!settings.simulate || update(settings).simulate) return;
+    const { beforeSim, ...current } = sessionRef.current;
+    if (!beforeSim && simIndex.current === 0) return; // nothing was simulated
+    resetLoop();
+    const next = { ...current, ...beforeSim };
+    sessionRef.current = next;
+    setSession(next);
+    setError(keepSaveError);
+    writeNotesFile(notesToMarkdown(next), markSaved, markSaveFailed);
+  };
+
+  const newMeeting = useCallback(() => {
+    downloadMarkdown();
+    resetLoop();
     const blank = newSession();
     sessionRef.current = blank;
     setSession(blank);
     buffer.current = [];
     pending.current = 0;
     fresh.current = 0;
-    simIndex.current = 0;
     stopTab();
     setPaused(false);
     setError(null);
-    clearTimeout(fadeTimer.current);
-    setWhisper(null);
     setMeetingEnded(false);
-    setActivity({ lastCheck: null, heard: 0, thinking: false, savedAt: null });
     writeNotesFile(notesToMarkdown(blank), markSaved, markSaveFailed);
-  }, [downloadMarkdown, markSaved, markSaveFailed, stopTab]);
+  }, [downloadMarkdown, markSaved, markSaveFailed, resetLoop, stopTab]);
 
   return {
     hydrated,
@@ -417,7 +438,7 @@ export function useWhisperLoop() {
     title: session.title,
     setTitle: (title: string) => setSession((s) => ({ ...s, title })),
     settings,
-    setSettings,
+    setSettings: changeSettings,
     status,
     activity: { ...activity, notesCount: session.notes.points.length + session.notes.decisions.length + session.notes.actions.length } as Activity,
     togglePaused: () => setPaused((p) => !p),
