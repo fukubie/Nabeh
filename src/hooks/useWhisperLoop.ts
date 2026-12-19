@@ -331,6 +331,7 @@ export function useWhisperLoop() {
     if (current.started) return;
     const next = { ...current, started: true, startedAt: new Date().toISOString(), title: current.title.trim() };
     setSession(next);
+    setPaused(false);
     setError(keepSaveError);
     writeNotesFile(notesToMarkdown(next), markSaved, markSaveFailed);
   }, [markSaved, markSaveFailed]);
