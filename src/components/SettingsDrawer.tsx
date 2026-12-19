@@ -6,7 +6,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import { listAudioDevices } from "@/lib/screenpipe";
 import type { Provider, Settings, Source } from "@/hooks/useWhisperLoop";
 
-const PROVIDERS: { id: Provider; label: string }[] = [
+export const PROVIDERS: { id: Provider; label: string }[] = [
   { id: "ollama", label: "Ollama (Local)" },
   { id: "openai", label: "OpenAI" },
   { id: "anthropic", label: "Anthropic" },

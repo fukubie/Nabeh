@@ -15,7 +15,7 @@ interface Props {
   onShareTab: () => void;
 }
 
-const field = "mt-2 block w-full rounded-lg border border-current/20 px-3 py-2 font-normal focus:outline-offset-2";
+export const field = "mt-2 block w-full rounded-lg border border-current/20 px-3 py-2 font-normal focus:outline-offset-2";
 
 export default function StartCard(p: Props) {
   const name = useRef<HTMLInputElement>(null);

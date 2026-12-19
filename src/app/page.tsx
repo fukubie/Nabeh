@@ -3,6 +3,7 @@
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { Moon, Settings2, Sun } from "lucide-react";
 import { type DragEvent, useEffect, useRef, useState } from "react";
+import KeyBox from "@/components/KeyBox";
 import SettingsDrawer from "@/components/SettingsDrawer";
 import StartCard from "@/components/StartCard";
 import { useWhisperLoop } from "@/hooks/useWhisperLoop";
@@ -60,6 +61,17 @@ export default function Home() {
     return `${secs}s ago`;
   };
 
+  // Ask for a key from "no model found" until a model call succeeds. The error alone can't
+  // decide: a wrong key changes its text, and a silent check clears it without a call.
+  const [askKey, setAskKey] = useState(false);
+  const wasThinking = useRef(false);
+  const reason = status.kind === "error" ? status.reason : "";
+  useEffect(() => {
+    if (/no ai model found/i.test(reason)) setAskKey(true);
+    else if (status.kind === "live" && wasThinking.current && !activity.thinking) setAskKey(false);
+    wasThinking.current = activity.thinking;
+  }, [status.kind, reason, activity.thinking]);
+
   // Drop a .md/.txt agenda anywhere to fill the pre-meeting context.
   const [dropped, setDropped] = useState<string | null>(null);
   useEffect(() => {
@@ -109,7 +121,7 @@ export default function Home() {
   return (
     <MotionConfig reducedMotion="user">
     <main
-      className="app-main relative flex h-screen w-screen items-center justify-center overflow-hidden"
+      className="app-main relative flex h-screen w-screen flex-col items-center justify-center overflow-hidden"
       onDragOver={(e) => e.preventDefault()}
       onDrop={onDrop}
     >
@@ -166,6 +178,16 @@ export default function Home() {
           )}
         </AnimatePresence>
       </div>
+
+      {/* Outside the live region above, so a changing hint can't reset what was typed. */}
+      {loop.started && askKey && (
+        <KeyBox
+          usingOllama={loop.settings.provider === "ollama"}
+          onConnect={(provider, key) =>
+            loop.setSettings((s) => ({ ...s, provider, apiKeys: { ...s.apiKeys, [provider]: key } }))
+          }
+        />
+      )}
 
       {/* Status dot */}
       <button
