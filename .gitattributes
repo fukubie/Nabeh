@@ -1,0 +1,4 @@
+# cmd.exe misreads labels in LF files; shells reject CRLF.
+*.bat text eol=crlf
+*.command text eol=lf
+*.sh text eol=lf
