@@ -6,7 +6,8 @@ import { isCrossOrigin } from "@/lib/origin";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const NOTES_PATH = path.join(process.cwd(), "notes", "current-meeting.md");
+// `npm start` runs from .next/standalone, which every build wipes, so prefer the project folder npm reports.
+const NOTES_PATH = path.join(process.env.npm_config_local_prefix ?? process.cwd(), "notes", "current-meeting.md");
 
 // The client sends the full merged markdown after each tick.
 export async function POST(req: Request) {
