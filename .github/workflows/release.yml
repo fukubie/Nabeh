@@ -33,8 +33,8 @@ jobs:
           chmod +x ".next/standalone/Start Nabeh.command" .next/standalone/start-nabeh.sh
       - name: Zip
         run: |
-          (cd .next/standalone && zip -qr "../../$ZIP" .)
-          ls -l "$ZIP" || { ls -la .next .next/standalone; (cd .next/standalone && pwd -P); find / -name "$ZIP" 2>/dev/null; exit 1; }
+          (cd .next/standalone && zip -qr "$GITHUB_WORKSPACE/$ZIP" .)
+          ls -l "$ZIP"
       - uses: actions/upload-artifact@v7
         with:
           name: nabeh
