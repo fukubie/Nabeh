@@ -1,0 +1,7 @@
+{
+  "main": "launcher/nabeh.js",
+  "output": "dist/sea.blob",
+  "disableExperimentalSEAWarning": true,
+  "useSnapshot": false,
+  "useCodeCache": false
+}

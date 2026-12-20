@@ -7,6 +7,7 @@ on:
   pull_request:
     paths:
       - launcher/**
+      - src/app/api/notes/**
       - .github/workflows/release.yml
       - next.config.ts
       - package.json
@@ -16,10 +17,24 @@ permissions:
   contents: read
 
 jobs:
+  # Each computer gets its own program: Node with launcher/nabeh.js built in (a Node single executable),
+  # next to the standalone app, which holds native files for that computer.
   build:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, target: windows-x64, ext: zip }
+          - { os: macos-latest, target: macos-arm64, ext: zip }
+          - { os: macos-15-intel, target: macos-x64, ext: zip }
+          - { os: ubuntu-latest, target: linux-x64, ext: tar.gz }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
     env:
-      ARCHIVE: nabeh-${{ github.ref_type == 'tag' && github.ref_name || 'test' }}.zip
+      ARCHIVE: nabeh-${{ github.ref_type == 'tag' && github.ref_name || 'test' }}-${{ matrix.target }}.${{ matrix.ext }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -27,60 +42,55 @@ jobs:
           node-version-file: .nvmrc
       - run: npm ci
       - run: npm run build
-      - name: Add the launchers
-        run: |
-          cp launcher/* .next/standalone/
-          chmod +x ".next/standalone/Start Nabeh.command" .next/standalone/start-nabeh.sh
-      - name: Zip
-        run: |
-          (cd .next/standalone && zip -qr "../../$ARCHIVE" .)
-          ls -l "$ARCHIVE"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: nabeh
-          path: ${{ env.ARCHIVE }}
-          if-no-files-found: error
 
-  # Fresh runners stand in for a clean computer: unzip, double-click, load the page.
-  smoke:
-    needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-      - uses: actions/download-artifact@v8
-        with:
-          name: nabeh
-          path: ${{ runner.temp }}/zip
-
-      - name: Unzip (Windows)
-        if: runner.os == 'Windows'
-        working-directory: ${{ runner.temp }}
-        run: Expand-Archive zip\nabeh-*.zip -DestinationPath nabeh
-      - name: Unzip (macOS)
-        if: runner.os == 'macOS'
-        working-directory: ${{ runner.temp }}
-        run: unzip -q zip/nabeh-*.zip -d nabeh
-
-      # One step: on the Windows runner the server did not outlive the step that started it.
-      - name: Start with the launcher, load the page, stop
-        shell: bash
-        working-directory: ${{ runner.temp }}
+      # Steps from https://nodejs.org/api/single-executable-applications.html
+      - name: Make the program
         run: |
-          trap 'cat launcher.log launcher.err' EXIT
-          : > empty.txt
-          if [ "$RUNNER_OS" = Windows ]; then
-            pwsh -NoProfile -Command "Start-Process cmd -ArgumentList '/c call \".\Start Nabeh.bat\"' -WorkingDirectory \"\$PWD\nabeh\" -RedirectStandardInput empty.txt -RedirectStandardOutput launcher.log -RedirectStandardError launcher.err"
+          case "$RUNNER_OS" in
+            Windows) app=dist/Nabeh/app; bin=dist/Nabeh/Nabeh.exe; program=dist/program.exe ;;
+            macOS) app=dist/Nabeh.app/Contents/Resources/app; bin=dist/Nabeh.app/Contents/MacOS/Nabeh; program=dist/program ;;
+            Linux) app=dist/nabeh/app; bin=dist/nabeh/nabeh; program=dist/program ;;
+          esac
+          mkdir -p "$(dirname "$app")" "$(dirname "$bin")"
+          cp -R .next/standalone "$app"
+          node --experimental-sea-config launcher/sea-config.json
+          node -e "fs.copyFileSync(process.execPath, process.argv[1])" "$program"
+          fuse=NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2
+          if [ "$RUNNER_OS" = macOS ]; then
+            codesign --remove-signature "$program"
+            npx --yes postject@1.0.0-alpha.6 "$program" NODE_SEA_BLOB dist/sea.blob --sentinel-fuse "$fuse" --macho-segment-name NODE_SEA
+            codesign --sign - "$program"
+            cp launcher/Info.plist dist/Nabeh.app/Contents/
           else
-            "nabeh/Start Nabeh.command" <empty.txt >launcher.log 2>launcher.err &
+            npx --yes postject@1.0.0-alpha.6 "$program" NODE_SEA_BLOB dist/sea.blob --sentinel-fuse "$fuse"
           fi
+          mv "$program" "$bin"
+
+      - name: Pack
+        run: |
+          case "$RUNNER_OS" in
+            Windows) (cd dist/Nabeh && 7z a -tzip -bso0 "../../$ARCHIVE" .) ;;
+            macOS) ditto -c -k --keepParent dist/Nabeh.app "$ARCHIVE" ;;
+            Linux) tar -czf "$ARCHIVE" -C dist nabeh ;;
+          esac
+          ls -l "$ARCHIVE"
+
+      # A fresh folder stands in for a clean computer: unpack, start the program, load the page.
+      # On a Mac, Finder opens Nabeh.app in a Terminal window. CI can't drive Terminal, so start the program inside it directly.
+      - name: Unpack, start, load the page, save notes, stop
+        working-directory: ${{ runner.temp }}
+        run: |
+          archive="$GITHUB_WORKSPACE/$ARCHIVE"
+          mkdir try
+          case "$RUNNER_OS" in
+            Windows) 7z x -bso0 "$archive" -otry; program=try/Nabeh.exe; app=try/app ;;
+            macOS) ditto -x -k "$archive" try; program=try/Nabeh.app/Contents/MacOS/Nabeh; app=try/Nabeh.app/Contents/Resources/app ;;
+            Linux) tar -xzf "$archive" -C try; program=try/nabeh/nabeh; app=try/nabeh/app ;;
+          esac
+          trap 'cat run.log' EXIT
+          : > empty.txt
+          "$program" <empty.txt >run.log 2>&1 &
+          pid=$!
 
           for _ in $(seq 60); do
             curl -s -m 2 -o page.html -w '%{http_code} /\n' http://127.0.0.1:3000/ | grep '^200' && break
@@ -90,13 +100,29 @@ jobs:
           asset=$(grep -o '/_next/static/[^"]*\.js' page.html | head -n 1)
           curl -sSf -m 10 -o /dev/null -w "%{http_code} $asset\n" "http://127.0.0.1:3000$asset"
 
-          # Next renames the node process to next-server on macOS.
-          if [ "$RUNNER_OS" = Windows ]; then taskkill //F //IM node.exe; else pkill -f next-server; fi
+          # Notes go to Documents/Nabeh, never into the program folder (it can be read-only on a Mac).
+          curl -sSf -m 10 -H 'content-type: application/json' -d '{"markdown":"# smoke"}' http://127.0.0.1:3000/api/notes
+          echo
+          cat "$HOME/Documents/Nabeh/current-meeting.md"
+          test ! -e "$app/notes"
+
+          # Opening it again reuses the running Nabeh.
+          "$program" <empty.txt | tee again.log
+          grep -q 'already running' again.log
+
+          if [ "$RUNNER_OS" = Windows ]; then taskkill //F //IM Nabeh.exe; else kill "$pid"; fi
           sleep 2
           ! curl -s -m 2 -o /dev/null http://127.0.0.1:3000/ || { echo "Nabeh is still running after stop"; exit 1; }
+          echo "Nabeh stopped, port 3000 is free"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nabeh-${{ matrix.target }}
+          path: ${{ env.ARCHIVE }}
+          if-no-files-found: error
 
   publish:
-    needs: smoke
+    needs: build
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
@@ -104,8 +130,9 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: nabeh
+          pattern: nabeh-*
+          merge-multiple: true
       - env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --generate-notes "nabeh-$TAG.zip"
+        run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --generate-notes nabeh-*

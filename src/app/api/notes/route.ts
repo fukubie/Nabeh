@@ -6,8 +6,11 @@ import { isCrossOrigin } from "@/lib/origin";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+// The downloaded program sets NABEH_NOTES_DIR to a folder the user can write to.
 // `npm start` runs from .next/standalone, which every build wipes, so prefer the project folder npm reports.
-const NOTES_PATH = path.join(process.env.npm_config_local_prefix ?? process.cwd(), "notes", "current-meeting.md");
+const NOTES_DIR =
+  process.env.NABEH_NOTES_DIR ?? path.join(process.env.npm_config_local_prefix ?? process.cwd(), "notes");
+const NOTES_PATH = path.join(NOTES_DIR, "current-meeting.md");
 
 // The client sends the full merged markdown after each tick.
 export async function POST(req: Request) {

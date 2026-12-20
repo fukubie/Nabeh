@@ -6,13 +6,15 @@ A quiet helper for your meetings. Keep it open on a second screen during any cal
 
 ## Get started
 
-1. **Install Node.js.** Go to [nodejs.org](https://nodejs.org) and click the **LTS** button. Nabeh needs version 22 or newer.
-2. **Download Nabeh.** Get `nabeh-v1.0.0.zip` from [Releases](https://github.com/fukubie/Nabeh/releases) and unzip it.
-3. **Double-click Start Nabeh** in the unzipped folder: `Start Nabeh.bat` on Windows, `Start Nabeh.command` on a Mac. The first time on a Mac, right-click it and choose **Open**. On Linux, open `start-nabeh.sh`.
+Nothing to install. Download the file for your computer from [Releases](https://github.com/fukubie/Nabeh/releases):
+
+- **Windows:** `nabeh-v1.0.0-windows-x64.zip`. Unzip it and double-click **Nabeh.exe**. If "Windows protected your PC" appears, click **More info**, then **Run anyway**.
+- **Mac:** `nabeh-v1.0.0-macos-arm64.zip` for Apple chips (M1 or newer), `nabeh-v1.0.0-macos-x64.zip` for Intel. Unzip it and open **Nabeh.app**. The first time, macOS blocks it: go to **System Settings → Privacy & Security** and click **Open Anyway**.
+- **Linux:** `nabeh-v1.0.0-linux-x64.tar.gz`. Unpack it, open a terminal in the `nabeh` folder and run `./nabeh`.
 
 Nabeh opens in your browser. It asks what the meeting is, then you share the meeting tab (or use the microphone only), and it starts listening. If it asks for an AI key, paste one from OpenAI, Anthropic or OpenRouter. Or install [Ollama](https://ollama.com) for a free model on your own computer.
 
-A small window also opens. Keep it open while you use Nabeh. Close it to stop Nabeh. If Node.js is missing, that window tells you and opens the download page.
+A small window also opens. Keep it open while you use Nabeh. Close it to stop Nabeh.
 
 ## What works where
 
@@ -25,7 +27,7 @@ A small window also opens. Keep it open while you use Nabeh. Close it to stop Na
 - **Settings:** the gear icon (top-right) or **Ctrl/⌘ + .**. Pick your model, paste a key, and add notes you don't want to forget before the meeting.
 - **Tips** fade in on the screen and fade out after ~20 seconds.
 - **Dot (bottom-left):** green = listening, gray = paused, amber = problem (hover to see why). Click it to pause.
-- **Notes** save automatically to `notes/current-meeting.md` in the Nabeh folder. Download them or start a new meeting from Settings.
+- **Notes** save automatically to `current-meeting.md` in the `Nabeh` folder inside your Documents folder. Download them or start a new meeting from Settings.
 - **No meeting?** Turn on **Simulate transcript** in Settings to try it out.
 
 ## Using headphones
@@ -41,7 +43,7 @@ In microphone mode, Nabeh only hears what your microphone hears. With headphones
 - **Amber dot / microphone blocked:** Click the lock icon in the browser address bar, allow microphone access, and reload the page.
 - **Couldn't reach model:** Make sure Ollama is running and the `llama3.1` model is downloaded (see [For developers](#for-developers)), or paste an API key in Settings.
 - **Missing API key:** Paste your key in Settings.
-- **Nabeh did not start:** Unzip the whole folder first, then double-click **Start Nabeh** again.
+- **Nabeh did not start:** Unzip the whole download first, then open Nabeh from the unzipped folder. If another program uses port 3000, close it and try again.
 - **Nothing heard with headphones:** See [Using headphones](#using-headphones) for audio source options.
 - **Firefox or Safari:** Microphone mode requires Chrome or Edge.
 
@@ -62,7 +64,7 @@ npm install
 npm run dev
 ```
 
-Open **http://localhost:3000** in Chrome or Edge. See [CONTRIBUTING.md](CONTRIBUTING.md) for checks and where things live.
+Open **http://localhost:3000** in Chrome or Edge. From source, notes save to `notes/current-meeting.md` in the project. See [CONTRIBUTING.md](CONTRIBUTING.md) for checks and where things live.
 
 - **Ollama model:** for the default model, run `ollama pull llama3.1`.
 - **API keys in a file:** add them to `.env.local` using the variable names in `.env.local.example`.

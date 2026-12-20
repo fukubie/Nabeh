@@ -1,4 +1,5 @@
 import { promises as fs } from "fs";
+import path from "path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { POST } from "./route";
@@ -42,5 +43,15 @@ describe("POST /api/notes", () => {
     const [file, content] = vi.mocked(fs.writeFile).mock.calls[0];
     expect(String(file).replace(/\\/g, "/")).toMatch(/notes\/current-meeting\.md$/);
     expect(content).toBe("# Hi");
+  });
+
+  it("writes to NABEH_NOTES_DIR when the program sets it", async () => {
+    vi.resetModules();
+    vi.stubEnv("NABEH_NOTES_DIR", path.join("home", "Documents", "Nabeh"));
+    const route = await import("./route");
+    const mocked = await import("fs");
+    await route.POST(new Request("http://localhost:3000/api/notes", { method: "POST", body: JSON.stringify({ markdown: "# Hi" }) }));
+    vi.unstubAllEnvs();
+    expect(vi.mocked(mocked.promises.writeFile).mock.calls[0][0]).toBe(path.join("home", "Documents", "Nabeh", "current-meeting.md"));
   });
 });

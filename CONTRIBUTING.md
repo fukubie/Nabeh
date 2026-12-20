@@ -42,6 +42,7 @@ Open http://localhost:3000. No meeting or API key handy? Open Settings (**Ctrl/�
 | `src/hooks/useWhisperLoop.ts` | The loop: collect transcript → ask the model → show a whisper → save notes |
 | `src/app/api/whisper/route.ts` | Server route that calls the AI model |
 | `src/app/api/notes/route.ts` | Server route that writes the notes file |
+| `launcher/nabeh.js` | Start script built into the downloadable programs (see `.github/workflows/release.yml`) |
 | `src/lib/mic.ts` | Browser speech recognition (microphone) |
 | `src/lib/screenpipe.ts` | Screenpipe client and the simulated meeting |
 
