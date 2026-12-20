@@ -34,7 +34,7 @@ jobs:
       - name: Zip
         run: |
           (cd .next/standalone && zip -qr "$GITHUB_WORKSPACE/$ZIP" .)
-          ls -l "$ZIP"
+          ls -l "$ZIP" || { type -a zip; readlink -f "$(command -v zip)"; zip -v 2>&1 | head -5; dpkg -S "$(readlink -f "$(command -v zip)")"; find / -name "$ZIP" 2>/dev/null; exit 1; }
       - uses: actions/upload-artifact@v7
         with:
           name: nabeh
