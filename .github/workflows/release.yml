@@ -34,7 +34,7 @@ jobs:
       - name: Zip
         run: |
           (cd .next/standalone && zip -qr "../../$ZIP" .)
-          ls -l "$ZIP"
+          ls -l "$ZIP" || { ls -la .next .next/standalone; (cd .next/standalone && pwd -P); find / -name "$ZIP" 2>/dev/null; exit 1; }
       - uses: actions/upload-artifact@v7
         with:
           name: nabeh
