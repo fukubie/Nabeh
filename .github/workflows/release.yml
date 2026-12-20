@@ -91,9 +91,8 @@ jobs:
         if: always()
         shell: bash
         run: |
-          if [ "$RUNNER_OS" = Windows ]; then taskkill //F //IM node.exe; else pkill -f 'node server.js'; fi
-          sleep 2
-          cat "$RUNNER_TEMP"/launcher.log "$RUNNER_TEMP"/launcher.err || true
+          cat "$RUNNER_TEMP"/launcher.log "$RUNNER_TEMP"/launcher.err
+          if [ "$RUNNER_OS" = Windows ]; then taskkill //F //IM node.exe; else pkill -f server.js; fi
 
   publish:
     needs: smoke
