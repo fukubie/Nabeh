@@ -12,6 +12,7 @@
     "postbuild": "node -e \"fs.cpSync('.next/static', '.next/standalone/.next/static', { recursive: true })\"",
     "start": "node .next/standalone/server.js",
     "typecheck": "tsc --noEmit",
+    "lint": "oxlint --react-plugin --nextjs-plugin --import-plugin -D react/rules-of-hooks",
     "test": "vitest run"
   },
   "dependencies": {
@@ -26,6 +27,7 @@
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.0.0",
+    "oxlint": "^1.98.0",
     "tailwindcss": "^4.0.0",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"

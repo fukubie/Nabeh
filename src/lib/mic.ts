@@ -6,7 +6,6 @@
  */
 import type { TranscriptLine } from "./screenpipe";
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 type Recognition = any;
 
 export function micSupported(): boolean {
