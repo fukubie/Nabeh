@@ -64,7 +64,7 @@ jobs:
         run: |
           Expand-Archive zip\nabeh-*.zip -DestinationPath nabeh
           New-Item empty.txt | Out-Null
-          Start-Process cmd -ArgumentList '/c', '"Start Nabeh.bat"' -WorkingDirectory nabeh `
+          Start-Process cmd -ArgumentList '/c call ".\Start Nabeh.bat"' -WorkingDirectory "$PWD\nabeh" `
             -RedirectStandardInput empty.txt -RedirectStandardOutput launcher.log -RedirectStandardError launcher.err
       - name: Unzip and start (macOS)
         if: runner.os == 'macOS'
@@ -78,12 +78,12 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: |
           for _ in $(seq 60); do
-            curl -s -o page.html -w '%{http_code} /\n' http://127.0.0.1:3000/ | grep '^200' && break
+            curl -s -m 2 -o page.html -w '%{http_code} /\n' http://127.0.0.1:3000/ | grep '^200' && break
             sleep 1
           done
           grep -o '<title>Nabeh</title>' page.html
           asset=$(grep -o '/_next/static/[^"]*\.js' page.html | head -n 1)
-          curl -sSf -o /dev/null -w "%{http_code} $asset\n" "http://127.0.0.1:3000$asset"
+          curl -sSf -m 10 -o /dev/null -w "%{http_code} $asset\n" "http://127.0.0.1:3000$asset"
 
       - name: Stop
         if: always()
