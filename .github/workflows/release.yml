@@ -19,7 +19,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      ZIP: nabeh-${{ github.ref_type == 'tag' && github.ref_name || 'test' }}.zip
+      ARCHIVE: nabeh-${{ github.ref_type == 'tag' && github.ref_name || 'test' }}.zip
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -33,12 +33,12 @@ jobs:
           chmod +x ".next/standalone/Start Nabeh.command" .next/standalone/start-nabeh.sh
       - name: Zip
         run: |
-          (cd .next/standalone && zip -qr "$GITHUB_WORKSPACE/$ZIP" .)
-          ls -l "$ZIP" || { type -a zip; readlink -f "$(command -v zip)"; zip -v 2>&1 | head -5; dpkg -S "$(readlink -f "$(command -v zip)")"; find / -name "$ZIP" 2>/dev/null; exit 1; }
+          (cd .next/standalone && zip -qr "../../$ARCHIVE" .)
+          ls -l "$ARCHIVE"
       - uses: actions/upload-artifact@v7
         with:
           name: nabeh
-          path: ${{ env.ZIP }}
+          path: ${{ env.ARCHIVE }}
           if-no-files-found: error
 
   # Fresh runners stand in for a clean computer: unzip, double-click, load the page.
