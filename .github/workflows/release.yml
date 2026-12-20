@@ -93,6 +93,7 @@ jobs:
           # Stop. On macOS this goes through the launcher's own cleanup, as when its window closes.
           if [ "$RUNNER_OS" = Windows ]; then taskkill //F //IM node.exe; else kill $!; fi
           sleep 2
+          ! curl -s -m 2 -o /dev/null http://127.0.0.1:3000/ || { echo "Nabeh is still running after stop"; exit 1; }
 
   publish:
     needs: smoke
