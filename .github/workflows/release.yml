@@ -60,25 +60,28 @@ jobs:
           name: nabeh
           path: ${{ runner.temp }}/zip
 
-      - name: Unzip and start (Windows)
+      - name: Unzip (Windows)
         if: runner.os == 'Windows'
         working-directory: ${{ runner.temp }}
-        run: |
-          Expand-Archive zip\nabeh-*.zip -DestinationPath nabeh
-          New-Item empty.txt | Out-Null
-          Start-Process cmd -ArgumentList '/c call ".\Start Nabeh.bat"' -WorkingDirectory "$PWD\nabeh" `
-            -RedirectStandardInput empty.txt -RedirectStandardOutput launcher.log -RedirectStandardError launcher.err
-      - name: Unzip and start (macOS)
+        run: Expand-Archive zip\nabeh-*.zip -DestinationPath nabeh
+      - name: Unzip (macOS)
         if: runner.os == 'macOS'
         working-directory: ${{ runner.temp }}
-        run: |
-          unzip -q zip/nabeh-*.zip -d nabeh
-          "nabeh/Start Nabeh.command" </dev/null >launcher.log 2>launcher.err &
+        run: unzip -q zip/nabeh-*.zip -d nabeh
 
-      - name: Load the page
+      # One step: on the Windows runner the server did not outlive the step that started it.
+      - name: Start with the launcher, load the page, stop
         shell: bash
         working-directory: ${{ runner.temp }}
         run: |
+          trap 'cat launcher.log launcher.err' EXIT
+          : > empty.txt
+          if [ "$RUNNER_OS" = Windows ]; then
+            pwsh -NoProfile -Command "Start-Process cmd -ArgumentList '/c call \".\Start Nabeh.bat\"' -WorkingDirectory \"\$PWD\nabeh\" -RedirectStandardInput empty.txt -RedirectStandardOutput launcher.log -RedirectStandardError launcher.err"
+          else
+            "nabeh/Start Nabeh.command" <empty.txt >launcher.log 2>launcher.err &
+          fi
+
           for _ in $(seq 60); do
             curl -s -m 2 -o page.html -w '%{http_code} /\n' http://127.0.0.1:3000/ | grep '^200' && break
             sleep 1
@@ -87,12 +90,9 @@ jobs:
           asset=$(grep -o '/_next/static/[^"]*\.js' page.html | head -n 1)
           curl -sSf -m 10 -o /dev/null -w "%{http_code} $asset\n" "http://127.0.0.1:3000$asset"
 
-      - name: Stop
-        if: always()
-        shell: bash
-        run: |
-          cat "$RUNNER_TEMP"/launcher.log "$RUNNER_TEMP"/launcher.err
-          if [ "$RUNNER_OS" = Windows ]; then taskkill //F //IM node.exe; else pkill -f server.js; fi
+          # Stop. On macOS this goes through the launcher's own cleanup, as when its window closes.
+          if [ "$RUNNER_OS" = Windows ]; then taskkill //F //IM node.exe; else kill $!; fi
+          sleep 2
 
   publish:
     needs: smoke
