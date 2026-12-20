@@ -3,13 +3,23 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  # Changes to the release path get the same smoke test, without publishing.
+  pull_request:
+    paths:
+      - launcher/**
+      - .github/workflows/release.yml
+      - next.config.ts
+      - package.json
+      - package-lock.json
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
+    env:
+      ZIP: nabeh-${{ github.ref_type == 'tag' && github.ref_name || 'test' }}.zip
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -21,10 +31,79 @@ jobs:
         run: |
           cp launcher/* .next/standalone/
           chmod +x ".next/standalone/Start Nabeh.command" .next/standalone/start-nabeh.sh
-      - name: Zip and publish
-        env:
+      - name: Zip
+        run: (cd .next/standalone && zip -qr "../../$ZIP" .)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nabeh
+          path: ${{ env.ZIP }}
+          if-no-files-found: error
+
+  # Fresh runners stand in for a clean computer: unzip, double-click, load the page.
+  smoke:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v8
+        with:
+          name: nabeh
+          path: ${{ runner.temp }}/zip
+
+      - name: Unzip and start (Windows)
+        if: runner.os == 'Windows'
+        working-directory: ${{ runner.temp }}
+        run: |
+          Expand-Archive zip\nabeh-*.zip -DestinationPath nabeh
+          New-Item empty.txt | Out-Null
+          Start-Process cmd -ArgumentList '/c', '"Start Nabeh.bat"' -WorkingDirectory nabeh `
+            -RedirectStandardInput empty.txt -RedirectStandardOutput launcher.log -RedirectStandardError launcher.err
+      - name: Unzip and start (macOS)
+        if: runner.os == 'macOS'
+        working-directory: ${{ runner.temp }}
+        run: |
+          unzip -q zip/nabeh-*.zip -d nabeh
+          "nabeh/Start Nabeh.command" </dev/null >launcher.log 2>launcher.err &
+
+      - name: Load the page
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          for _ in $(seq 60); do
+            curl -s -o page.html -w '%{http_code} /\n' http://127.0.0.1:3000/ | grep '^200' && break
+            sleep 1
+          done
+          grep -o '<title>Nabeh</title>' page.html
+          asset=$(grep -o '/_next/static/[^"]*\.js' page.html | head -n 1)
+          curl -sSf -o /dev/null -w "%{http_code} $asset\n" "http://127.0.0.1:3000$asset"
+
+      - name: Stop
+        if: always()
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then taskkill //F //IM node.exe; else pkill -f 'node server.js'; fi
+          sleep 2
+          cat "$RUNNER_TEMP"/launcher.log "$RUNNER_TEMP"/launcher.err || true
+
+  publish:
+    needs: smoke
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: nabeh
+      - env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: |
-          (cd .next/standalone && zip -r "../../nabeh-$TAG.zip" .)
-          gh release create "$TAG" --generate-notes "nabeh-$TAG.zip"
+        run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --generate-notes "nabeh-$TAG.zip"
