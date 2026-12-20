@@ -37,8 +37,9 @@ function openBrowser() {
     );
     spawn("cmd", ["/c", `start "" ${browser ?? ""} ${URL}`], { stdio: "ignore", windowsHide: true, windowsVerbatimArguments: true });
   } else if (process.platform === "darwin") {
-    const opened = ["Google Chrome", "Microsoft Edge"].some((app) => run("open", ["-a", app, URL]));
-    if (!opened) run("open", [URL]);
+    // Not spawnSync: the server shares this process, and `open` can take a while.
+    const script = 'open -a "Google Chrome" "$0" || open -a "Microsoft Edge" "$0" || open "$0"';
+    spawn("sh", ["-c", script, URL], { stdio: "ignore" });
   } else {
     const browser = ["google-chrome", "chromium", "microsoft-edge", "xdg-open"].find((b) => run("sh", ["-c", `command -v ${b}`]));
     if (browser) spawn(browser, [URL], { stdio: "ignore", detached: true }).unref();
