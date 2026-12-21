@@ -59,12 +59,13 @@ jobs:
           if [ "$RUNNER_OS" = macOS ]; then
             codesign --remove-signature "$program"
             npx --yes postject@1.0.0-alpha.6 "$program" NODE_SEA_BLOB dist/sea.blob --sentinel-fuse "$fuse" --macho-segment-name NODE_SEA
-            codesign --sign - "$program"
             cp launcher/Info.plist dist/Nabeh.app/Contents/
           else
             npx --yes postject@1.0.0-alpha.6 "$program" NODE_SEA_BLOB dist/sea.blob --sentinel-fuse "$fuse"
           fi
           mv "$program" "$bin"
+          # Ad-hoc sign the whole bundle (seals Info.plist and Resources), or macOS may call a download "damaged".
+          if [ "$RUNNER_OS" = macOS ]; then codesign --force --sign - dist/Nabeh.app; fi
 
       - name: Pack
         run: |
@@ -87,6 +88,9 @@ jobs:
             macOS) ditto -x -k "$archive" try; program=try/Nabeh.app/Contents/MacOS/Nabeh; app=try/Nabeh.app/Contents/Resources/app ;;
             Linux) tar -xzf "$archive" -C try; program=try/nabeh/nabeh; app=try/nabeh/app ;;
           esac
+          # The signature must survive the zip, and running Nabeh must not change the bundle.
+          verify() { if [ "$RUNNER_OS" = macOS ]; then codesign --verify --strict --verbose=2 try/Nabeh.app 2>&1; fi; }
+          verify
           trap 'cat run.log' EXIT
           : > empty.txt
           "$program" <empty.txt >run.log 2>&1 &
@@ -115,6 +119,7 @@ jobs:
           sleep 2
           ! curl -s -m 2 -o /dev/null http://127.0.0.1:3000/ || { echo "Nabeh is still running after stop"; exit 1; }
           echo "Nabeh stopped, port 3000 is free"
+          verify
 
       - uses: actions/upload-artifact@v7
         with:
