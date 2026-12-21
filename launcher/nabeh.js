@@ -55,7 +55,7 @@ function stayOpen(message) {
 async function main() {
   // Opened from Finder there is no window, so open one in Terminal; closing it stops Nabeh.
   if (process.platform === "darwin" && process.ppid === 1) {
-    spawn("open", ["-a", "Terminal", process.execPath], { stdio: "ignore" });
+    spawn("open", ["-a", "Terminal", process.execPath], { stdio: "ignore", detached: true }).unref();
     return;
   }
 
