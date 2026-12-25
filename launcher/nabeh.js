@@ -10,19 +10,57 @@ const URL = "http://127.0.0.1:3000";
 const here = path.dirname(process.execPath);
 const appDir = process.platform === "darwin" ? path.join(here, "..", "Resources", "app") : path.join(here, "app");
 
-// Succeeds as soon as something answers, fails after `seconds`.
-function answers(seconds) {
-  const end = Date.now() + seconds * 1000;
+// The page Nabeh serves, and the only thing that tells it apart from another program on the port.
+const NABEH_TITLE = "<title>Nabeh</title>";
+const PORT_TAKEN = "Port 3000 is used by another program, so Nabeh can't start. Close that program, then open Nabeh again.";
+
+// One request to the port, reading only the start of the page. "nabeh" when Nabeh answers,
+// "other" when another program does, "none" when nothing is listening.
+function probe(url = URL) {
   return new Promise((resolve) => {
-    (function ask() {
-      http
-        .get(URL, (res) => {
-          res.resume();
-          resolve(true);
-        })
-        .on("error", () => (Date.now() < end ? setTimeout(ask, 250) : resolve(false)));
-    })();
+    let settled = false;
+    const done = (state) => {
+      if (settled) return;
+      settled = true;
+      resolve(state);
+    };
+    const req = http.get(url, (res) => {
+      let body = "";
+      res.setEncoding("utf8");
+      res.on("data", (chunk) => {
+        body += chunk;
+        if (body.includes(NABEH_TITLE)) {
+          done("nabeh");
+          req.destroy();
+        } else if (body.length > 8192) {
+          done("other");
+          req.destroy();
+        }
+      });
+      res.on("end", () => done(body.includes(NABEH_TITLE) ? "nabeh" : "other"));
+      res.on("error", () => done("other"));
+    });
+    // Refused means nothing is listening. Anything else - a dropped connection, a program that
+    // does not speak HTTP - means the port is taken, so starting Nabeh would only hit EADDRINUSE.
+    req.on("error", (err) => done(err.code === "ECONNREFUSED" ? "none" : "other"));
+    // A program that accepts the connection and never replies is holding the port too.
+    req.setTimeout(2000, () => {
+      req.destroy();
+      done("other");
+    });
   });
+}
+
+// Polls until the port answers or `seconds` pass. Another program answering ends the wait at
+// once: waiting cannot turn it into Nabeh.
+async function waitForNabeh(seconds, url = URL) {
+  const end = Date.now() + seconds * 1000;
+  for (;;) {
+    const state = await probe(url);
+    if (state !== "none") return state;
+    if (Date.now() >= end) return "none";
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
 }
 
 function run(cmd, args) {
@@ -59,11 +97,13 @@ async function main() {
     return;
   }
 
-  if (await answers(1)) {
+  const port = await waitForNabeh(1);
+  if (port === "nabeh") {
     console.log("Nabeh is already running. Opening it in your browser.");
     openBrowser();
     return;
   }
+  if (port === "other") return stayOpen(PORT_TAKEN);
 
   process.env.HOSTNAME = "127.0.0.1";
   process.env.PORT = "3000";
@@ -77,10 +117,18 @@ async function main() {
     return stayOpen("Nabeh did not start. Unzip the whole download and try again.");
   }
 
-  if (!(await answers(20))) return stayOpen("Nabeh did not start within 20 seconds. Close this window and try again.");
+  const started = await waitForNabeh(20);
+  // Another program may have taken the port between the check above and the start, in which case
+  // the server exits with EADDRINUSE; say so rather than blaming the 20-second wait.
+  if (started === "other") return stayOpen(PORT_TAKEN);
+  if (started !== "nabeh") {
+    return stayOpen("Nabeh did not start within 20 seconds. Close this window and try again.");
+  }
   openBrowser();
   console.log(`\nNabeh is running. Notes are saved in ${process.env.NABEH_NOTES_DIR}`);
   console.log("Close this window to stop Nabeh.");
 }
 
-main();
+// The single executable runs this file as the main module; tests require it instead.
+if (require.main === module) main();
+else module.exports = { waitForNabeh, probe, PORT_TAKEN, NABEH_TITLE };
