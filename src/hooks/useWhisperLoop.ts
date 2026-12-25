@@ -28,7 +28,7 @@ export interface Activity {
   lastCheck: number | null; // ms timestamp of the last poll
   heard: number; // words heard this meeting
   thinking: boolean; // LLM request in flight
-  savedAt: number | null; // last successful write of notes/current-meeting.md
+  savedAt: number | null; // last successful write of current-meeting.md
   notesCount: number;
 }
 
@@ -108,7 +108,7 @@ function writeNotesFile(markdown: string, onSaved?: () => void, onFailed?: () =>
     .catch(() => onFailed?.());
 }
 
-const SAVE_ERROR = "Couldn't save notes to notes/current-meeting.md. Use Download to keep a copy.";
+const SAVE_ERROR = "Couldn't save notes to current-meeting.md. Use Download to keep a copy.";
 /** Clears an error but keeps the save error: only a successful save may clear that. */
 const keepSaveError = (e: string | null) => (e === SAVE_ERROR ? e : null);
 

@@ -275,7 +275,7 @@ export default function Home() {
           `Source: ${loop.settings.simulate ? "Simulated transcript" : loop.settings.source === "mic" ? (loop.tabShared ? "Browser microphone + shared meeting tab" : "Browser microphone") : "Screenpipe (127.0.0.1:3030)"}`,
           `Model: ${loop.settings.provider} · ${loop.settings.models[loop.settings.provider]}${activity.thinking ? " · thinking…" : ""}`,
           `Last check ${ago(activity.lastCheck)} · ${activity.heard} words heard`,
-          `${activity.notesCount} notes · saved to notes/current-meeting.md ${ago(activity.savedAt)}`,
+          `${activity.notesCount} notes · saved to current-meeting.md ${ago(activity.savedAt)}`,
         ]}
       />
     </main>
