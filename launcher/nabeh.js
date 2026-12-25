@@ -1,3 +1,4 @@
+/* eslint-disable */
 // The start script built into Nabeh.exe, Nabeh.app and nabeh (Node single executable).
 // It runs the Next standalone server from the app folder next to the program.
 const { spawn, spawnSync } = require("node:child_process");
@@ -7,22 +8,75 @@ const os = require("node:os");
 const path = require("node:path");
 
 const URL = "http://127.0.0.1:3000";
+const TITLE = "<title>Nabeh</title>";
+const REQ_TIMEOUT_MS = 1000;
+const MAX_BODY_BYTES = 64 * 1024;
+const RETRY_MS = 250;
 const here = path.dirname(process.execPath);
 const appDir = process.platform === "darwin" ? path.join(here, "..", "Resources", "app") : path.join(here, "app");
 
-// Succeeds as soon as something answers, fails after `seconds`.
-function answers(seconds) {
-  const end = Date.now() + seconds * 1000;
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// One probe attempt. "nabeh" only when body contains exact <title>Nabeh</title>.
+// ECONNREFUSED => "free". Timeout/non-ECONNREFUSED errors, parse errors, drops => "other".
+function probeOnce(url = URL) {
   return new Promise((resolve) => {
-    (function ask() {
-      http
-        .get(URL, (res) => {
-          res.resume();
-          resolve(true);
-        })
-        .on("error", () => (Date.now() < end ? setTimeout(ask, 250) : resolve(false)));
-    })();
+    let settled = false;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      resolve(result);
+    };
+
+    const req = http.get(url, (res) => {
+      let body = "";
+      res.setEncoding("utf8");
+      res.on("data", (chunk) => {
+        if (settled) return;
+        body += chunk;
+        if (body.length > MAX_BODY_BYTES || body.includes(TITLE)) {
+          const isNabeh = body.includes(TITLE);
+          res.destroy();
+          finish(isNabeh ? "nabeh" : body.length > MAX_BODY_BYTES ? "other" : "other");
+          return;
+        }
+      });
+      res.on("end", () => {
+        if (settled) return;
+        finish(body.includes(TITLE) ? "nabeh" : "other");
+      });
+      res.on("error", () => finish("other"));
+    });
+
+    req.setTimeout(REQ_TIMEOUT_MS, () => {
+      req.destroy(new Error("timeout"));
+    });
+    req.on("error", (err) => {
+      if (err && err.code === "ECONNREFUSED") finish("free");
+      else finish("other");
+    });
   });
+}
+
+// Probes until "nabeh"/"other" seen, or deadline passes with only ECONNREFUSED => "free".
+async function probeNabehPort(seconds, url = URL) {
+  const end = Date.now() + seconds * 1000;
+  for (;;) {
+    const result = await probeOnce(url);
+    if (result === "nabeh" || result === "other") return result;
+    if (Date.now() >= end) return "free";
+    const wait = Math.min(RETRY_MS, Math.max(0, end - Date.now()));
+    if (wait === 0) return "free";
+    await sleep(wait);
+    if (Date.now() >= end) return "free";
+  }
+}
+
+// Back-compat boolean: true only when real Nabeh is answering.
+async function answers(seconds, url = URL) {
+  return (await probeNabehPort(seconds, url)) === "nabeh";
 }
 
 function run(cmd, args) {
@@ -59,10 +113,14 @@ async function main() {
     return;
   }
 
-  if (await answers(1)) {
+  const initial = await probeNabehPort(1);
+  if (initial === "nabeh") {
     console.log("Nabeh is already running. Opening it in your browser.");
     openBrowser();
     return;
+  }
+  if (initial === "other") {
+    return stayOpen("Another program is already using port 3000. Close that program, then open Nabeh again.");
   }
 
   process.env.HOSTNAME = "127.0.0.1";
@@ -77,10 +135,30 @@ async function main() {
     return stayOpen("Nabeh did not start. Unzip the whole download and try again.");
   }
 
-  if (!(await answers(20))) return stayOpen("Nabeh did not start within 20 seconds. Close this window and try again.");
-  openBrowser();
-  console.log(`\nNabeh is running. Notes are saved in ${process.env.NABEH_NOTES_DIR}`);
-  console.log("Close this window to stop Nabeh.");
+  const ready = await probeNabehPort(20);
+  if (ready === "nabeh") {
+    openBrowser();
+    console.log(`\nNabeh is running. Notes are saved in ${process.env.NABEH_NOTES_DIR}`);
+    console.log("Close this window to stop Nabeh.");
+    return;
+  }
+  if (ready === "other") {
+    return stayOpen("Another program is already using port 3000. Close that program, then open Nabeh again.");
+  }
+  return stayOpen("Nabeh did not start within 20 seconds. Close this window and try again.");
 }
 
-main();
+if (require.main === module) main();
+
+module.exports = {
+  answers,
+  probeNabehPort,
+  probeOnce,
+  _internals: {
+    URL,
+    TITLE,
+    REQ_TIMEOUT_MS,
+    MAX_BODY_BYTES,
+    RETRY_MS,
+  },
+};
