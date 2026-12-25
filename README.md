@@ -44,7 +44,7 @@ In microphone mode, Nabeh only hears what your microphone hears. With headphones
 - **Couldn't reach model:** Make sure Ollama is running and the `llama3.1` model is downloaded (see [For developers](#for-developers)), or paste an API key in Settings.
 - **Missing API key:** Paste your key in Settings.
 - **Another page opens instead of Nabeh:** Another program is probably using port 3000. Close that program, then open Nabeh again.
-- **Nabeh did not start:** Unzip the whole download first, then open Nabeh from the unzipped folder. If you see "Nabeh did not start within 20 seconds", close the window and open Nabeh again.
+- **Nabeh did not start:** Unzip the whole download first, then open Nabeh from the unzipped folder. If another program uses port 3000, close it and try again. If you see "Nabeh did not start within 20 seconds", close the window and open Nabeh again.
 - **Nothing heard with headphones:** See [Using headphones](#using-headphones) for audio source options.
 - **Firefox or Safari:** Microphone mode requires Chrome or Edge.
 
