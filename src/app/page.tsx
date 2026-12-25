@@ -95,7 +95,7 @@ export default function Home() {
       : status.kind === "error"
         ? status.reason.includes("not reachable")
           ? "Screenpipe isn't running. Switch Audio source to Microphone in settings."
-          : /no ai model found|screenpipe|microphone|browser|speech|tab audio/i.test(status.reason)
+          : /no ai model found|screenpipe|microphone|browser|speech|tab audio|couldn't save notes/i.test(status.reason)
             ? status.reason
             : `Couldn't reach the model: ${status.reason}`
         : loop.meetingEnded
