@@ -1,14 +1,19 @@
-import { createServer } from "node:http";
+import { createServer as createHttpServer } from "node:http";
+import { createServer as createTcpServer } from "node:net";
 import { createRequire } from "node:module";
 import { afterEach, describe, expect, it } from "vitest";
 
 const { waitForNabeh, PORT_TAKEN } = createRequire(import.meta.url)("./nabeh.js");
 
 let server;
+let sockets = [];
 afterEach(
   () =>
     new Promise((resolve) => {
+      for (const socket of sockets) socket.destroy();
+      sockets = [];
       if (!server) return resolve();
+      server.closeAllConnections?.();
       server.close(() => resolve());
       server = undefined;
     }),
@@ -16,7 +21,7 @@ afterEach(
 
 function serve(handler) {
   return new Promise((resolve) => {
-    server = createServer(handler).listen(0, "127.0.0.1", () => resolve(`http://127.0.0.1:${server.address().port}`));
+    server = createHttpServer(handler).listen(0, "127.0.0.1", () => resolve(`http://127.0.0.1:${server.address().port}`));
   });
 }
 
@@ -64,5 +69,26 @@ describe("waitForNabeh", () => {
 
   it("tells the user to close the other program", () => {
     expect(PORT_TAKEN).toContain("Port 3000 is used by another program");
+  });
+
+  it("treats a program that accepts the connection and never replies as the port being taken", async () => {
+    // Nothing answers: the old check waited forever, the new one times out and says the port is taken.
+    const url = await serve(() => {});
+
+    const started = Date.now();
+    expect(await waitForNabeh(1, url)).toBe("other");
+    expect(Date.now() - started).toBeLessThan(5000);
+  });
+
+  it("treats a program that does not speak HTTP as the port being taken", async () => {
+    const url = await new Promise((resolve) => {
+      server = createTcpServer((socket) => {
+        sockets.push(socket);
+        socket.end("this is not http\r\n\r\n");
+      });
+      server.listen(0, "127.0.0.1", () => resolve(`http://127.0.0.1:${server.address().port}`));
+    });
+
+    expect(await waitForNabeh(1, url)).toBe("other");
   });
 });

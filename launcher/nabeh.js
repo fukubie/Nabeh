@@ -40,10 +40,13 @@ function probe(url = URL) {
       res.on("end", () => done(body.includes(NABEH_TITLE) ? "nabeh" : "other"));
       res.on("error", () => done("other"));
     });
-    req.on("error", () => done("none"));
+    // Refused means nothing is listening. Anything else - a dropped connection, a program that
+    // does not speak HTTP - means the port is taken, so starting Nabeh would only hit EADDRINUSE.
+    req.on("error", (err) => done(err.code === "ECONNREFUSED" ? "none" : "other"));
+    // A program that accepts the connection and never replies is holding the port too.
     req.setTimeout(2000, () => {
       req.destroy();
-      done("none");
+      done("other");
     });
   });
 }
@@ -114,7 +117,11 @@ async function main() {
     return stayOpen("Nabeh did not start. Unzip the whole download and try again.");
   }
 
-  if ((await waitForNabeh(20)) !== "nabeh") {
+  const started = await waitForNabeh(20);
+  // Another program may have taken the port between the check above and the start, in which case
+  // the server exits with EADDRINUSE; say so rather than blaming the 20-second wait.
+  if (started === "other") return stayOpen(PORT_TAKEN);
+  if (started !== "nabeh") {
     return stayOpen("Nabeh did not start within 20 seconds. Close this window and try again.");
   }
   openBrowser();
