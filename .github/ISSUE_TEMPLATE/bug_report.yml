@@ -52,3 +52,26 @@ body:
     attributes:
       label: Error message or screenshot
       description: Hover the amber status dot to see the error. Please remove any API keys first.
+
+  - type: dropdown
+    id: shared_tab
+    attributes:
+      label: Shared tab
+      description: Which tab did you share with Nabeh?
+      options:
+        - Meet or other call tab
+        - Another tab
+        - No tab shared
+    validations:
+      required: true
+  - type: dropdown
+    id: started
+    attributes:
+      label: How was Nabeh started?
+      options:
+        - Launcher
+        - npm run dev
+        - Docker
+        - Other
+    validations:
+      required: true
