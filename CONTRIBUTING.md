@@ -54,7 +54,8 @@ Open http://localhost:3000. No meeting or API key handy? Open Settings (**Ctrl/â
    ```bash
    npm run typecheck
    npm run lint
-   npm run build
+   npm test
+npm run build
    ```
 4. Open a PR, fill in the template, and link the issue (`Closes #123`).
 
