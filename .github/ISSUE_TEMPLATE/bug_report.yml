@@ -26,6 +26,7 @@ body:
       options:
         - Microphone
         - Screenpipe
+        - Shared meeting tab
         - Simulate transcript
     validations:
       required: true
@@ -38,6 +39,17 @@ body:
         - OpenAI
         - Anthropic
         - OpenRouter
+    validations:
+      required: true
+  - type: dropdown
+    id: run
+    attributes:
+      label: How do you run Nabeh?
+      options:
+        - Windows download
+        - Mac download
+        - Linux download
+        - From source
     validations:
       required: true
   - type: input
