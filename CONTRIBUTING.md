@@ -18,7 +18,7 @@ Things we are **not** adding: accounts, cloud sync, dashboards, calendar integra
 2. Comment "I'd like to work on this" so others know. One issue per person at a time, please.
 3. No reply in a few days? Go ahead anyway.
 
-The [v1.0.0 project board](https://github.com/users/fukubie/projects/3) shows what's planned for the first stable release.
+The [v1.0.0 milestone](https://github.com/fukubie/Nabeh/milestone/1) shows what's planned for the first stable release.
 
 ## Set up
 
@@ -44,7 +44,10 @@ Open http://localhost:3000. No meeting or API key handy? Open Settings (**Ctrl/â
 | `src/app/api/notes/route.ts` | Server route that writes the notes file |
 | `launcher/nabeh.js` | Start script built into the downloadable programs (see `.github/workflows/release.yml`) |
 | `src/lib/mic.ts` | Browser speech recognition (microphone) |
-| `src/lib/screenpipe.ts` | Screenpipe client and the simulated meeting |
+| `src/lib/screenpipe.ts` | Screenpipe client and the simulated meeting | 
+| `src/lib/notes.ts` | Notes file formatting and saving |
+| `src/lib/settings.ts` | Settings types, defaults, and storage |
+| `src/lib/whisper.ts` | Whisper prompt building and response parsing |
 
 ## Send a pull request
 
