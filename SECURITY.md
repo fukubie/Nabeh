@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Only the latest code on `main` (and the latest release, once 1.0.0 is out) gets security fixes.
+Only the latest code on `main` and the latest release (1.0.0 or newer) get security fixes.
 
 ## Reporting a vulnerability
 
@@ -20,4 +20,4 @@ Nabeh is meant to run **on your own computer** (`localhost`). Don't deploy it to
 - **API keys** typed into Settings are stored in your browser's `localStorage` and sent only to your own local Nabeh server, which forwards them to the provider you picked.
 - **Transcripts** go to the AI provider you choose. With Ollama they never leave your machine.
 - **Microphone mode** uses the browser's built-in speech recognition. In Chrome, this sends audio to Google's speech service.
-- **Notes** are saved locally to `notes/current-meeting.md`, which git ignores.
+- **Notes** are saved locally. The downloaded program saves them in the `Nabeh` folder inside Documents (`Documents/Nabeh`). When you run from source, they are saved in `notes/`, which git ignores.
