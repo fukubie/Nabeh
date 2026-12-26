@@ -34,6 +34,7 @@ A small window also opens. Keep it open while you use Nabeh. Close it to stop Na
 
 In microphone mode, Nabeh only hears what your microphone hears. With headphones, that is usually just you, so it misses the other side of the call.
 
+- **Share the meeting tab.** When Nabeh asks what to listen to, choose the meeting tab instead of the microphone only. Nabeh then hears the other people through the tab, so headphones are fine.
 - **Use speakers.** This is the simplest option: the microphone picks up both sides.
 - **Use Screenpipe as the audio source.** It also records your system audio, so Nabeh hears the other side too. Screenpipe even labels speakers as `[You]` and `[Other]`. See [Screenpipe](https://github.com/mediar-ai/screenpipe).
 - **Screenpipe is a separate app** you install yourself from [github.com/screenpipe/screenpipe](https://github.com/screenpipe/screenpipe); Nabeh doesn't install it. If its API security is on, paste its API token in Settings.
