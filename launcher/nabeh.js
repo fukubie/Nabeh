@@ -15,7 +15,8 @@ const NABEH_TITLE = "<title>Nabeh</title>";
 const PORT_TAKEN = "Port 3000 is used by another program, so Nabeh can't start. Close that program, then open Nabeh again.";
 
 // One request to the port, reading only the start of the page. "nabeh" when Nabeh answers,
-// "other" when another program does, "none" when nothing is listening.
+// "other" when another program does, "none" when nothing is listening, "slow" when the
+// connection was accepted but nothing arrived in time.
 function probe(url = URL) {
   return new Promise((resolve) => {
     let settled = false;
@@ -43,21 +44,26 @@ function probe(url = URL) {
     // Refused means nothing is listening. Anything else - a dropped connection, a program that
     // does not speak HTTP - means the port is taken, so starting Nabeh would only hit EADDRINUSE.
     req.on("error", (err) => done(err.code === "ECONNREFUSED" ? "none" : "other"));
-    // A program that accepts the connection and never replies is holding the port too.
+    // Silence is not an answer: the caller decides whether that means another program or a
+    // server of ours that is still starting.
     req.setTimeout(2000, () => {
       req.destroy();
-      done("other");
+      done("slow");
     });
   });
 }
 
 // Polls until the port answers or `seconds` pass. Another program answering ends the wait at
-// once: waiting cannot turn it into Nabeh.
-async function waitForNabeh(seconds, url = URL) {
+// once: waiting cannot turn it into Nabeh. `slowIsOther` says what a program that accepts the
+// connection and stays silent means: before we start, another program holding the port; right
+// after we start Nabeh, Nabeh booting, which accepts connections before it can reply, so we
+// keep waiting for it instead of telling the user to close something.
+async function waitForNabeh(seconds, url = URL, { slowIsOther = true } = {}) {
   const end = Date.now() + seconds * 1000;
   for (;;) {
     const state = await probe(url);
-    if (state !== "none") return state;
+    if (state === "nabeh" || state === "other") return state;
+    if (state === "slow" && slowIsOther) return "other";
     if (Date.now() >= end) return "none";
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
@@ -117,7 +123,7 @@ async function main() {
     return stayOpen("Nabeh did not start. Unzip the whole download and try again.");
   }
 
-  const started = await waitForNabeh(20);
+  const started = await waitForNabeh(20, URL, { slowIsOther: false });
   // Another program may have taken the port between the check above and the start, in which case
   // the server exits with EADDRINUSE; say so rather than blaming the 20-second wait.
   if (started === "other") return stayOpen(PORT_TAKEN);

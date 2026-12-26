@@ -80,6 +80,46 @@ describe("waitForNabeh", () => {
     expect(Date.now() - started).toBeLessThan(5000);
   });
 
+  it(
+    "keeps waiting when Nabeh answers slowly after we start it",
+    async () => {
+      // Nabeh's server accepts connections before it is ready to reply. In the wait that follows
+      // the start, a slow answer is Nabeh booting, not another program on the port.
+      const readyAt = Date.now() + 3000;
+      const url = await serve((_req, res) => {
+        setTimeout(
+          () => {
+            res.writeHead(200, { "content-type": "text/html" });
+            res.end("<!doctype html><html><head><title>Nabeh</title></head><body></body></html>");
+          },
+          Math.max(0, readyAt - Date.now()),
+        );
+      });
+
+      const started = Date.now();
+      expect(await waitForNabeh(20, url, { slowIsOther: false })).toBe("nabeh");
+      expect(Date.now() - started).toBeLessThan(10000);
+    },
+    10000,
+  );
+
+  it("still reports the port as taken when another program answers slowly before the start", async () => {
+    const url = await serve((_req, res) => {
+      setTimeout(() => {
+        res.writeHead(200, { "content-type": "text/html" });
+        res.end("<!doctype html><html><head><title>Nabeh</title></head><body></body></html>");
+      }, 3000);
+    });
+
+    expect(await waitForNabeh(1, url)).toBe("other");
+  });
+
+  it("gives up on a server that never answers even in the wait after the start", async () => {
+    const url = await serve(() => {});
+
+    expect(await waitForNabeh(1, url, { slowIsOther: false })).toBe("none");
+  });
+
   it("treats a program that does not speak HTTP as the port being taken", async () => {
     const url = await new Promise((resolve) => {
       server = createTcpServer((socket) => {
