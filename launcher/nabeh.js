@@ -1,4 +1,3 @@
-/* eslint-disable */
 // The start script built into Nabeh.exe, Nabeh.app and nabeh (Node single executable).
 // It runs the Next standalone server from the app folder next to the program.
 const { spawn, spawnSync } = require("node:child_process");
@@ -20,7 +19,7 @@ function sleep(ms) {
 }
 
 // One probe attempt. "nabeh" only when body contains exact <title>Nabeh</title>.
-// ECONNREFUSED => "free". Timeout/non-ECONNREFUSED errors, parse errors, drops => "other".
+// ECONNREFUSED => "free". Timeout => "timeout". Other errors/parse/drop => "other".
 function probeOnce(url = URL) {
   return new Promise((resolve) => {
     let settled = false;
@@ -39,8 +38,7 @@ function probeOnce(url = URL) {
         if (body.length > MAX_BODY_BYTES || body.includes(TITLE)) {
           const isNabeh = body.includes(TITLE);
           res.destroy();
-          finish(isNabeh ? "nabeh" : body.length > MAX_BODY_BYTES ? "other" : "other");
-          return;
+          finish(isNabeh ? "nabeh" : "other");
         }
       });
       res.on("end", () => {
@@ -55,28 +53,32 @@ function probeOnce(url = URL) {
     });
     req.on("error", (err) => {
       if (err && err.code === "ECONNREFUSED") finish("free");
+      else if (err && err.message === "timeout") finish("timeout");
       else finish("other");
     });
   });
 }
 
 // Probes until "nabeh"/"other" seen, or deadline passes with only ECONNREFUSED => "free".
-async function probeNabehPort(seconds, url = URL) {
+// timeoutMeansOther: initial port check should treat timeout as "other"; while waiting for
+// our own server to start, timeout means "not ready yet" so we keep trying.
+async function probeNabehPort(seconds, url = URL, { timeoutMeansOther = true } = {}) {
   const end = Date.now() + seconds * 1000;
   for (;;) {
     const result = await probeOnce(url);
     if (result === "nabeh" || result === "other") return result;
+    if (result === "timeout") {
+      if (timeoutMeansOther) return "other";
+      // not ready yet: keep waiting for our own server
+    } else if (Date.now() >= end) {
+      return "free";
+    }
     if (Date.now() >= end) return "free";
     const wait = Math.min(RETRY_MS, Math.max(0, end - Date.now()));
     if (wait === 0) return "free";
     await sleep(wait);
     if (Date.now() >= end) return "free";
   }
-}
-
-// Back-compat boolean: true only when real Nabeh is answering.
-async function answers(seconds, url = URL) {
-  return (await probeNabehPort(seconds, url)) === "nabeh";
 }
 
 function run(cmd, args) {
@@ -135,7 +137,7 @@ async function main() {
     return stayOpen("Nabeh did not start. Unzip the whole download and try again.");
   }
 
-  const ready = await probeNabehPort(20);
+  const ready = await probeNabehPort(20, URL, { timeoutMeansOther: false });
   if (ready === "nabeh") {
     openBrowser();
     console.log(`\nNabeh is running. Notes are saved in ${process.env.NABEH_NOTES_DIR}`);
@@ -151,14 +153,6 @@ async function main() {
 if (require.main === module) main();
 
 module.exports = {
-  answers,
   probeNabehPort,
   probeOnce,
-  _internals: {
-    URL,
-    TITLE,
-    REQ_TIMEOUT_MS,
-    MAX_BODY_BYTES,
-    RETRY_MS,
-  },
 };

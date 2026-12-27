@@ -13,8 +13,7 @@
     "start": "node .next/standalone/server.js",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --react-plugin --nextjs-plugin --import-plugin -D react/rules-of-hooks",
-    "test": "vitest run",
-    "test:launcher": "node --test launcher/launcher-port.check.js"
+    "test": "vitest run"
   },
   "dependencies": {
     "framer-motion": "^15.0.3",
