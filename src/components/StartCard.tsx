@@ -47,9 +47,12 @@ export default function StartCard(p: Props) {
         {canShare ? "Share meeting tab and start" : "Start"}
       </button>
       {canShare ? (
-        <button type="button" className="cursor-pointer self-center hover:underline" onClick={p.onStart}>
-          Use microphone only
-        </button>
+        <>
+          <p className="text-center text-xs opacity-70">Call in Zoom or Teams? Join it in your browser, then share that tab.</p>
+          <button type="button" className="cursor-pointer self-center hover:underline" onClick={p.onStart}>
+            Use microphone only
+          </button>
+        </>
       ) : mic && (
         <p className="text-center text-xs opacity-70">Tab sharing needs Chrome or Edge on a computer.</p>
       )}
