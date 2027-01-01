@@ -8,9 +8,9 @@ A quiet helper for your meetings. Keep it open on a second screen during any cal
 
 Nothing to install. Download the file for your computer from [Releases](https://github.com/fukubie/Nabeh/releases):
 
-- **Windows:** `nabeh-v1.0.0-windows-x64.zip`. Unzip it and double-click **Nabeh.exe**. If "Windows protected your PC" appears, click **More info**, then **Run anyway**.
-- **Mac:** `nabeh-v1.0.0-macos-arm64.zip` for Apple chips (M1 or newer), `nabeh-v1.0.0-macos-x64.zip` for Intel. Unzip it and open **Nabeh.app**. The first time, macOS blocks it: go to **System Settings → Privacy & Security** and click **Open Anyway**.
-- **Linux:** `nabeh-v1.0.0-linux-x64.tar.gz`. Unpack it, open a terminal in the `nabeh` folder and run `./nabeh`.
+- **Windows:** `nabeh-v1.1.0-windows-x64.zip`. Unzip it and double-click **Nabeh.exe**. If "Windows protected your PC" appears, click **More info**, then **Run anyway**.
+- **Mac:** `nabeh-v1.1.0-macos-arm64.zip` for Apple chips (M1 or newer), `nabeh-v1.1.0-macos-x64.zip` for Intel. Unzip it and open **Nabeh.app**. The first time, macOS blocks it: go to **System Settings → Privacy & Security** and click **Open Anyway**.
+- **Linux:** `nabeh-v1.1.0-linux-x64.tar.gz`. Unpack it, open a terminal in the `nabeh` folder and run `./nabeh`.
 
 Nabeh opens in your browser. It asks what the meeting is, then you share the meeting tab (or use the microphone only), and it starts listening. If it asks for an AI key, paste one from OpenAI, Anthropic or OpenRouter. Or install [Ollama](https://ollama.com) for a free model on your own computer.
 
