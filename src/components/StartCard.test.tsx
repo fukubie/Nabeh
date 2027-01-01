@@ -13,6 +13,7 @@ it("offers both ways to start when tab sharing is available", () => {
   const html = renderToStaticMarkup(<StartCard {...props} source="mic" />);
   expect(html).toContain("Share meeting tab and start");
   expect(html).toContain("Use microphone only");
+  expect(html).toContain("Call in Zoom or Teams?");
 });
 
 it("offers only Start on a browser without tab sharing", () => {
@@ -22,6 +23,7 @@ it("offers only Start on a browser without tab sharing", () => {
   expect(html).toContain(">Start</button>");
   expect(html).toContain("Tab sharing needs Chrome or Edge on a computer.");
   expect(html).not.toContain("Use microphone only");
+  expect(html).not.toContain("Zoom or Teams");
   expect(html).not.toContain("Share meeting tab");
 });
 
@@ -37,5 +39,6 @@ it("lets Screenpipe users start without browser speech recognition", () => {
   vi.stubGlobal("window", {});
   const html = renderToStaticMarkup(<StartCard {...props} source="screenpipe" />);
   expect(html).toContain(">Start</button>");
+  expect(html).not.toContain("Zoom or Teams");
   expect(html).not.toContain("Share meeting tab");
 });
