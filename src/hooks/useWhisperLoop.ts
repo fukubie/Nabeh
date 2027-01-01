@@ -51,7 +51,7 @@ const DEFAULT_SETTINGS: Settings = {
 };
 
 const EMPTY_NOTES: Notes = { points: [], decisions: [], actions: [] };
-const FADE_MS = 20_000;
+const FADE_MS = 45_000;
 const WINDOW_LINES = 30;
 const K = { settings: "nabeh.settings", session: "nabeh.session" };
 

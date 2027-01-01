@@ -25,7 +25,7 @@ A small window also opens. Keep it open while you use Nabeh. Close it to stop Na
 ## Use
 
 - **Settings:** the gear icon (top-right) or **Ctrl/⌘ + .**. Pick your model, paste a key, and add notes you don't want to forget before the meeting.
-- **Tips** fade in on the screen and fade out after ~20 seconds.
+- **Tips** fade in on the screen and fade out after ~45 seconds, or sooner if a newer tip arrives.
 - **Dot (bottom-left):** green = listening, gray = paused, amber = problem (hover to see why). Click it to pause.
 - **Notes** save automatically to `current-meeting.md` in the `Nabeh` folder inside your Documents folder. Download them or start a new meeting from Settings.
 - **No meeting?** Turn on **Simulate transcript** in Settings to try it out.
