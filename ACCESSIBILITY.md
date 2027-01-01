@@ -13,7 +13,7 @@ Nabeh should be usable by everyone, including people who use a keyboard only, a 
 These still get in the way for some people:
 
 - The theme toggle and gear icon are faint on purpose, so their contrast is low until you hover over them. Hint text is always faint.
-- Whispers fade out after about 20 seconds and can't be reread. The Live notes inside Settings keep key points, decisions and action items, not the whispers themselves.
+- Whispers fade out after about 45 seconds, or sooner if a newer one arrives, and can't be reread. The Live notes inside Settings keep key points, decisions and action items, not the whispers themselves.
 - Speech recognition accuracy depends on the browser and may be lower for some accents and speech patterns.
 
 ## Report a barrier
